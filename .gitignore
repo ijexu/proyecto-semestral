@@ -1,1 +1,14 @@
 info.txt
+
+# Dependencias que no importan (casi)
+node_modules/
+
+# Variables
+.env
+
+# Base de datos
+backend/datos/*.sqlite
+backend/datos/*.sqlite-*
+
+# registros
+*.log
