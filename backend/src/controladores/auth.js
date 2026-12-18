@@ -113,3 +113,7 @@ export async function yo(req, res) {
 
 }
 // [IA E3] fin
+
+export function logout(req, res) {
+    res.status(204).send();
+}

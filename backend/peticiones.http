@@ -78,4 +78,21 @@ Content-Type: application/json
 
 { "usuario": "admin", "contrasena": "12345678" }
 
+
+
+
+### Login de prueba (guarda el token para las peticiones siguientes)
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "usuario": "usuario", "contrasena": "1234" }
+
+### Logout sin token: debe responder 401
+POST {{api}}/auth/logout
+
+### Logout con token: debe responder 204
+POST {{api}}/auth/logout
+Authorization: Bearer {{login.response.body.data.token}}
+
 // [IA E3] fin
