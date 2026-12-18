@@ -80,7 +80,6 @@ Content-Type: application/json
 
 
 
-
 ### Login de prueba (guarda el token para las peticiones siguientes)
 # @name login
 POST {{api}}/auth/login
@@ -94,5 +93,45 @@ POST {{api}}/auth/logout
 ### Logout con token: debe responder 204
 POST {{api}}/auth/logout
 Authorization: Bearer {{login.response.body.data.token}}
+
+
+
+### Perfil sin token: debe responder 401
+PUT {{api}}/auth/perfil
+Content-Type: application/json
+
+{ "nombre": "Nuevo" }
+
+### Perfil con datos validos: debe responder 200
+PUT {{api}}/auth/perfil
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.data.token}}
+
+{ "nombre": "Nombre Editado", "apellido": "Apellido Editado" }
+
+### Perfil con datos invalidos: debe responder 422
+PUT {{api}}/auth/perfil
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.data.token}}
+
+{ "correo": "esto-no-es-un-correo" }
+
+### Intento de escalada (rol y saldo): debe responder 422 y no cambiar nada
+PUT {{api}}/auth/perfil
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.data.token}}
+
+{ "rol": "admin", "saldo": 999999 }
+
+### Cambio de contrasena con actual incorrecta: debe responder 422
+PUT {{api}}/auth/perfil
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.data.token}}
+
+{ "contrasena": "nueva12345", "contrasenaActual": "incorrecta" }
+
+
+
+
 
 // [IA E3] fin

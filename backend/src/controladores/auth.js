@@ -117,3 +117,79 @@ export async function yo(req, res) {
 export function logout(req, res) {
     res.status(204).send();
 }
+
+
+
+// [IA E3] inicio
+// PUT /api/auth/perfil
+// Solo toma del cuerpo los campos permitidos; rol, saldo, id y usuario se ignoran.
+export async function actualizarPerfil(req, res) {
+    const actual = await Usuario.findByPk(req.usuario.id);
+    if (!actual) {
+        return res.status(401).json({ error: "Debes iniciar sesión." });
+    }
+
+    const { nombre, apellido, correo, nacimiento, contrasena, contrasenaActual } = req.body ?? {};
+    const errores = {};
+    const cambios = {};
+
+    for (const [campo, valor] of [["nombre", nombre], ["apellido", apellido]]) {
+        if (valor === undefined) continue;
+        if (typeof valor !== "string" || !valor.trim()) {
+            errores[campo] = `El campo ${campo} no puede estar vacío`;
+        } else {
+            cambios[campo] = valor.trim();
+        }
+    }
+
+    if (correo !== undefined) {
+        const limpio = typeof correo === "string" ? correo.trim().toLowerCase() : "";
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpio)) {
+            errores.correo = "Correo inválido";
+        } else {
+            cambios.correo = limpio;
+        }
+    }
+
+    if (nacimiento !== undefined) {
+        const fecha = new Date(nacimiento);
+        if (typeof nacimiento !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(nacimiento)
+            || Number.isNaN(fecha.getTime()) || fecha > new Date()) {
+            errores.nacimiento = "Fecha de nacimiento inválida";
+        } else {
+            cambios.nacimiento = nacimiento;
+        }
+    }
+
+    if (contrasena !== undefined) {
+        if (typeof contrasena !== "string" || contrasena.length < 8) {
+            errores.contrasena = "La contraseña debe tener al menos 8 caracteres";
+        } else if (typeof contrasenaActual !== "string" || !contrasenaActual) {
+            errores.contrasenaActual = "Debes indicar tu contraseña actual";
+        } else if (!(await bcrypt.compare(contrasenaActual, actual.contrasena))) {
+            errores.contrasenaActual = "La contraseña actual es incorrecta";
+        } else {
+            cambios.contrasena = await bcrypt.hash(contrasena, 10);
+        }
+    }
+
+    if (Object.keys(errores).length > 0) {
+        return res.status(422).json({ error: "Revisa los datos.", errores });
+    }
+    if (Object.keys(cambios).length === 0) {
+        return res.status(422).json({ error: "No hay datos para actualizar." });
+    }
+
+    if (cambios.correo) {
+        const repetido = await Usuario.findOne({
+            where: { correo: cambios.correo, id: { [Op.ne]: actual.id } }
+        });
+        if (repetido) {
+            return res.status(409).json({ error: "Ese correo ya está en uso." });
+        }
+    }
+
+    await actual.update(cambios);
+    return res.json({ data: limpiarUsuario(actual) });
+}
+// [IA E3] fin

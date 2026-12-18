@@ -3,10 +3,7 @@ import { Router } from "express";
 import { autenticar } from "../middlewares/autenticar.js";
 
 
-
-
-import { registrar, login, yo, logout } from "../controladores/auth.js";
-
+import { registrar, login, yo, logout, actualizarPerfil } from "../controladores/auth.js";
 
 const router = Router();
 
@@ -21,6 +18,11 @@ router.post("/login", login);
 router.get("/yo", autenticar, yo);
 
 router.post("/logout", autenticar, logout);
+
+// [IA E3] inicio
+// PUT /api/auth/perfil
+router.put("/perfil", autenticar, actualizarPerfil);
+// [IA E3] fin
 
 
 
