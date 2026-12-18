@@ -3,6 +3,15 @@ import { Op } from "sequelize";
 import { Usuario } from "../modelos/index.js";
 import { validarRegistro } from "../utils/validacion.js";
 
+import { generarToken } from "../utils/token.js";
+
+
+const limpiarUsuario = (u) => {
+    const obj = u.toJSON();
+    delete obj.contrasena;
+    return obj;
+};
+
 // [IA E3]  inicio · ia/2026-12-17_ashenkn_ruta-registro.md
 // Quita la contraseña antes de devolver un usuario
 function sinContrasena(usuario) {
@@ -50,6 +59,45 @@ export async function registrar(req, res) {
     });
 
 
-    res.status(201).json({ data: sinContrasena(nuevo) });
+
+    return res.status(201).json({ data: limpiarUsuario(nuevo) });
+}
+
     
+
+
+
+export async function login(req, res) {
+   
+    const user = typeof req.body?.usuario === "string" ? req.body.usuario.trim() : "";
+    const pass = typeof req.body?.contrasena === "string" ? req.body.contrasena : "";
+
+    if (!user || !pass) {
+   
+        const errores = {};
+        if (!user) errores.usuario = "Falta el usuario";
+        if (!pass) errores.contrasena = "Falta la contraseña";
+
+        return res.status(422).json({
+            error: "Revisa los datos",
+            errores
+        });
+        
+    }
+
+    const encontrado = await Usuario.findOne({ where: { usuario: user } });
+    if (!encontrado) {
+        return res.status(401).json({ error: "Usuario o contraseña incorrectos" });
+    }
+
+    const coincide = await bcrypt.compare(pass, encontrado.contrasena);
+    if (!coincide) {
+        return res.status(401).json({ error: "Usuario o contraseña incorrectos" });
+    }
+
+    const token = generarToken(encontrado);
+
+    return res.json({
+        data: { token, usuario: limpiarUsuario(encontrado) }
+    });
 }

@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { registrar } from "../controladores/auth.js";
+
+import { registrar, login } from "../controladores/auth.js";
 
 const router = Router();
 
@@ -7,5 +8,8 @@ const router = Router();
 // POST /api/auth/registro (el prefijo /api/auth se pone en app.js)
 router.post("/registro", registrar);
 // [IA E3] fin
+
+
+router.post("/login", login);
 
 export default router;

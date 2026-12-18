@@ -22,4 +22,30 @@ Content-Type: application/json
   "nacimiento": "2000-01-15"
 }
 
+
+
+###
+
+### Login sin datos: debe responder 422
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{}
+
+###
+
+### Login con contraseña incorrecta: debe responder 401
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "usuario": "prueba1", "contrasena": "incorrecta" }
+
+###
+
+### Login correcto: debe responder 200 con token
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "usuario": "prueba1", "contrasena": "1234" }
+
 # [IA E3] fin
