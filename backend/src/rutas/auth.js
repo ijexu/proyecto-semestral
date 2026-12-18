@@ -2,8 +2,8 @@ import { Router } from "express";
 
 import { autenticar } from "../middlewares/autenticar.js";
 
+import { registrar, login, yo, logout, actualizarPerfil, eliminarCuenta } from "../controladores/auth.js";
 
-import { registrar, login, yo, logout, actualizarPerfil } from "../controladores/auth.js";
 
 const router = Router();
 
@@ -24,6 +24,12 @@ router.post("/logout", autenticar, logout);
 router.put("/perfil", autenticar, actualizarPerfil);
 // [IA E3] fin
 
+
+
+// [IA E3] inicio
+// DELETE /api/auth/cuenta
+router.delete("/cuenta", autenticar, eliminarCuenta);
+// [IA E3] fin
 
 
 export default router;

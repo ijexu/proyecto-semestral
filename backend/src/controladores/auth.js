@@ -1,6 +1,13 @@
 import bcrypt from "bcryptjs";
 import { Op } from "sequelize";
-import { Usuario } from "../modelos/index.js";
+
+// [IA E3] inicio
+import { Usuario, Favorito, Movimiento } from "../modelos/index.js";
+import sequelize from "../db.js";
+// [IA E3] fin
+
+
+
 import { validarRegistro } from "../utils/validacion.js";
 
 import { generarToken } from "../utils/token.js";
@@ -191,5 +198,50 @@ export async function actualizarPerfil(req, res) {
 
     await actual.update(cambios);
     return res.json({ data: limpiarUsuario(actual) });
+} 
+// [IA E3] Final
+
+
+
+// [IA E3] inicio
+// DELETE /api/auth/cuenta
+// Exige la contraseña, impide borrar al último admin y borra todo en una transacción.
+export async function eliminarCuenta(req, res) {
+    const contrasena = typeof req.body?.contrasena === "string" ? req.body.contrasena : "";
+    if (!contrasena) {
+        return res.status(422).json({
+            error: "Revisa los datos.",
+            errores: { contrasena: "Debes indicar tu contraseña" }
+        });
+    }
+
+    const actual = await Usuario.findByPk(req.usuario.id);
+    if (!actual) {
+        return res.status(401).json({ error: "Debes iniciar sesión." });
+    }
+
+    if (!(await bcrypt.compare(contrasena, actual.contrasena))) {
+        return res.status(422).json({
+            error: "Revisa los datos.",
+            errores: { contrasena: "La contraseña es incorrecta" }
+        });
+    }
+
+    if (actual.rol === "admin") {
+        const admins = await Usuario.count({ where: { rol: "admin" } });
+        if (admins <= 1) {
+            return res.status(409).json({
+                error: "No puedes eliminar al único administrador."
+            });
+        }
+    }
+
+    await sequelize.transaction(async (t) => {
+        await Favorito.destroy({ where: { usuarioId: actual.id }, transaction: t });
+        await Movimiento.destroy({ where: { usuarioId: actual.id }, transaction: t });
+        await actual.destroy({ transaction: t });
+    });
+
+    return res.status(204).send();
 }
 // [IA E3] fin

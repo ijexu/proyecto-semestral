@@ -134,4 +134,92 @@ Authorization: Bearer {{login.response.body.data.token}}
 
 
 
+
+
+
+
+// [IA E3] Inicio
+
+### Crear usuario temporal para probar el borrado
+POST {{api}}/auth/registro
+Content-Type: application/json
+
+{
+  "nombre": "Temporal",
+  "apellido": "Prueba",
+  "usuario": "temporal",
+  "correo": "temporal@ejemplo.com",
+  "nacimiento": "2000-01-01",
+  "contrasena": "Temporal1234"
+}
+
+### Login del temporal (guarda el token)
+# @name loginTemp
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "usuario": "temporal", "contrasena": "Temporal1234" }
+
+### Eliminar cuenta sin token: debe responder 401
+DELETE {{api}}/auth/cuenta
+Content-Type: application/json
+
+{ "contrasena": "Temporal1234" }
+
+### Eliminar cuenta sin contrasena: debe responder 422
+DELETE {{api}}/auth/cuenta
+Content-Type: application/json
+Authorization: Bearer {{loginTemp.response.body.data.token}}
+
+{}
+
+### Eliminar cuenta con contrasena incorrecta: debe responder 422
+DELETE {{api}}/auth/cuenta
+Content-Type: application/json
+Authorization: Bearer {{loginTemp.response.body.data.token}}
+
+{ "contrasena": "incorrecta" }
+
+### Eliminar cuenta valida: debe responder 204
+DELETE {{api}}/auth/cuenta
+Content-Type: application/json
+Authorization: Bearer {{loginTemp.response.body.data.token}}
+
+{ "contrasena": "Temporal1234" }
+
+### Login del temporal ya borrado: debe responder 401
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "usuario": "temporal", "contrasena": "Temporal1234" }
+
+### Token del temporal tras el borrado: debe responder 401
+GET {{api}}/auth/yo
+Authorization: Bearer {{loginTemp.response.body.data.token}}
+
+
+
+
+
+// [IA E3] Fin
+
+
+
+
+
+
+
+
+
+
+
+
+### Admin unico no puede eliminarse: debe responder 409
+DELETE {{api}}/auth/cuenta
+Content-Type: application/json
+Authorization: Bearer {{loginAdmin.response.body.data.token}}
+
+{ "contrasena": "12345678" }
+
+
 // [IA E3] fin
