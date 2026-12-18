@@ -1,0 +1,25 @@
+# [IA E3] inicio · ia/2026-12-17_ashenkn_ruta-registro.md
+@api = http://localhost:3000/api
+
+### Registro con campos vacíos: debe responder 422
+POST {{api}}/auth/registro
+Content-Type: application/json
+
+{}
+
+###
+
+### Registro válido: debe responder 201
+POST {{api}}/auth/registro
+Content-Type: application/json
+
+{
+  "nombre": "Prueba",
+  "apellido": "Uno",
+  "usuario": "prueba1",
+  "correo": "prueba1@ejemplo.cl",
+  "contrasena": "1234",
+  "nacimiento": "2000-01-15"
+}
+
+# [IA E3] fin

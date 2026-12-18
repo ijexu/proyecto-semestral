@@ -12,3 +12,5 @@ backend/datos/*.sqlite-*
 
 # registros
 *.log
+
+backend/data/
