@@ -13,7 +13,30 @@ const CLAVE_FALLA = PREFIJO + "prob_falla";
 const LATENCIA_MIN = 300;
 const LATENCIA_MAX = 800;
 const DEPOSITO_MAX = 100000;
+
 // [IA] fin
+
+
+
+
+// [IA E3] inicio
+// Configuración del modo de la capa de API.
+// "mock": usa localStorage y mocks/*.json (comportamiento actual).
+// "http": usa el backend real en URL_API.
+const MODO_API = "mock";
+const URL_API = "http://localhost:3000/api";
+const CLAVE_TOKEN = PREFIJO + "token";
+// [IA E3] fin
+
+
+
+
+
+
+
+
+
+
  
 function esperar(ms) {
     return new Promise(function (resolve){
@@ -633,3 +656,48 @@ function eliminarMovimiento(id) {
     });
 }
 // [IA] fin
+
+
+// [IA E3] inicio
+// Llama al backend real y traduce su respuesta al formato { ok, status, data, error }
+// que ya usan todas las páginas. Si la respuesta trae "errores" por campo, los conserva.
+async function peticionHttp(metodo, ruta, cuerpo) {
+    const opciones = {
+        method: metodo,
+        headers: {}
+    };
+
+    if (cuerpo !== undefined) {
+        opciones.headers["Content-Type"] = "application/json";
+        opciones.body = JSON.stringify(cuerpo);
+    }
+
+    let res;
+    try {
+        res = await fetch(URL_API + ruta, opciones);
+    } catch (error) {
+        return respuestaError(0, "No se pudo conectar con el servidor.");
+    }
+
+    // 204 No Content: no hay cuerpo que leer
+    if (res.status === 204) return respuestaOk(null, 204);
+
+    let json = null;
+    try {
+        json = await res.json();
+    } catch (error) {
+        json = null;
+    }
+
+    if (res.ok) {
+        return respuestaOk(json ? json.data : null, res.status);
+    }
+
+    const resultado = respuestaError(
+        res.status,
+        (json && json.error) || "No se pudo completar la operación."
+    );
+    if (json && json.errores) resultado.errores = json.errores;
+    return resultado;
+}
+// [IA E3] fin
