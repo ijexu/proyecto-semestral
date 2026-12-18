@@ -1,0 +1,74 @@
+# Restringir rutas por rol con middleware (401 vs 403)
+
+- **Fecha:** 2026-12-18
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Archivos afectados:** backend/src/middlewares/autorizar.js (nuevo), backend/src/rutas/auth.js (ruta temporal de prueba, ya borrada), backend/peticiones.http
+
+## Objetivo
+Mi middleware `autenticar` ya identifica a la persona con el token, pero no distingue entre un usuario normal y un administrador. Quería entender cómo se restringe una ruta por rol en Express, por qué en ese caso corresponde devolver `403` y no `401`, y cómo armar un middleware reutilizable sin tener que crear un archivo distinto para cada rol.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+ya me quedo listo el middleware autenticar y funciona bien, pero ahora tengo que hacer que ciertas rutas solo las pueda usar el admin (y no un usuario normal).
+me confunde un poco me lo explicas paso a paso sin darme el archivo entero para copiar? y dime tambien como lo puedo probar rapido
+
+### Respuesta 1
+¡Buena! Esta parte es clave para tener bien armada la seguridad de tu API. Vamos por partes:
+
+**1. 401 vs 403: dicen cosas distintas**
+
+Es muy común confundirlos al principio, pero la diferencia es súper clara:
+- **`401 Unauthorized` (no autenticado):** *"No sé quién eres."* Falta el token, está mal formado o venció. Eso lo responde `autenticar`.
+- **`403 Forbidden` (no autorizado):** *"Sí sé quién eres, pero no tienes permiso para entrar aquí."* Por ejemplo, alguien logueado con rol `"usuario"` tratando de entrar a una ruta de `"admin"`.
+
+**2. Un middleware que devuelve otro middleware**
+
+En Express, un middleware siempre recibe `(req, res, next)`. El problema es que tú también necesitas pasarle qué roles pueden pasar (a veces solo `"admin"`, a veces `"admin"` y `"usuario"`).
+
+Por eso se usa una función "fábrica":
+
+function autorizarRoles(...rolesPermitidos) {
+    return (req, res, next) => {
+        // aquí va la validación
+    };
+}
+
+Cuando en tu ruta escribes `autorizarRoles("admin")`, Express ejecuta esa función de afuera al arrancar el servidor y **recibe de vuelta** la función `(req, res, next)`, que es el middleware real que correrá en cada petición. Así reutilizas el mismo archivo para cualquier combinación de roles sin duplicar código.
+
+**3. ¿Qué hace `...rolesPermitidos`?**
+
+Es el *rest parameter* de JavaScript: junta todos los argumentos que le pases en un arreglo.
+- `autorizarRoles("admin")` → `["admin"]`
+- `autorizarRoles("admin", "usuario")` → `["admin", "usuario"]`
+
+Después, dentro del middleware, simplemente preguntas con `!rolesPermitidos.includes(req.usuario.rol)`. Si no está en la lista, cortas la petición con `403`.
+
+**4. El rol viene del token, nunca del cliente**
+
+La validación usa `req.usuario.rol`, que lo dejó `autenticar` después de verificar la firma del JWT. **Jamás** leas el rol desde `req.body`, porque cualquiera podría mandar `{ "rol": "admin" }` en el JSON y saltarse el permiso.
+
+**5. El orden en la ruta y la comprobación defensiva**
+
+Cuando proteges una ruta por rol, se encadenan así:
+
+router.get("/ruta-admin", autenticar, autorizarRoles("admin"), controlador);
+
+Express los ejecuta de izquierda a derecha: primero `autenticar` identifica quién es y llena `req.usuario`, después `autorizarRoles` revisa el rol, y recién si ambos llaman a `next()` se ejecuta el controlador.
+
+*Buena práctica:* al principio de `autorizarRoles`, agrega una comprobación defensiva `if (!req.usuario)`. Así, si algún día te olvidas de poner `autenticar` antes en una ruta, el servidor responde `403` limpio en vez de caerse con un error porque `req.usuario` es `undefined`.
+
+**6. Cómo probarlo en Windows con REST Client**
+
+Como la pauta no permite dejar endpoints sobrantes, puedes crear una ruta temporal (por ejemplo `GET /api/auth/solo-admin`) solo para probar que todo anda, y **borrarla junto con su import** apenas termines (el middleware `autorizar.js` sí se queda para tus rutas reales de administración).
+
+En `backend/peticiones.http` prueba los cinco casos (y fíjate de no dejar marcas `[IA E3]` sueltas o duplicadas entre peticiones):
+
+| Petición | Código esperado |
+|---|---|
+| Login de `prueba1` | `200` |
+| Login de `admin` | `200`, con `"rol": "admin"` |
+| `GET {{api}}/auth/solo-admin` sin token | `401` — `"Debes iniciar sesión."` |
+| `GET {{api}}/auth/solo-admin` con token de `prueba1` | `403` — `"No tienes permiso para esta acción."` |
+| `GET {{api}}/auth/solo-admin` con token de `admin` | `200` — `"Eres administrador."` |

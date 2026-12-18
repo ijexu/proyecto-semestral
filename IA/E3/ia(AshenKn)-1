@@ -1,0 +1,120 @@
+# Conectar una ruta de Express a un controlador (registro de usuarios)
+
+- **Fecha:** 2026-12-17
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Archivos afectados:** backend/src/rutas/auth.js (nuevo), backend/src/app.js
+
+## Objetivo
+Ya tengo la función `registrar` en `controladores/auth.js`, pero ninguna URL la llama todavía. Quería aprender cómo se declara una ruta en Express, cómo se conecta con un controlador y cómo se monta en `app.js` bajo el prefijo `/api`, para escribirlo yo mismo y entender cada pieza.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+me explicas como conectar mi controlador registrar (controladores/auth.js) a POST /api/auth/registro en express 5? ya tengo app.js con express.json(), cors y /api/salud.
+porfa no me pases el archivo entero, voy avanzando de a un paso. quiero entender bien que hace un Router, como se le pone el prefijo, en que orden van las cosas en app.js y como tirarle una prueba en windows para ver si anda.
+
+### Respuesta 1
+**1. La idea: tres capas con un trabajo cada una**
+
+Tu proyecto separa la petición en capas (así lo pide la rúbrica):
+
+- **Ruta:** solo dice "cuando llegue un POST a esta URL, ejecuta esta función". No tiene lógica.
+- **Controlador:** hace el trabajo (validar, guardar, responder). Tu `registrar` ya existe.
+- **Modelo:** habla con la base de datos.
+
+Lo que falta es la ruta: el puente entre una URL y tu `registrar`.
+
+**2. Qué es un Router**
+
+Un `Router` es una mini-aplicación de Express que agrupa rutas relacionadas. En vez de declarar todo en `app.js`, cada recurso (auth, juegos, favoritos...) tiene su archivo con su propio router. Se crea así:
+
+```js
+import { Router } from "express";
+const router = Router();
+// aquí se declaran las rutas
+export default router;
+```
+
+Una ruta se declara con el método HTTP en minúscula, la URL y la función:
+
+```js
+router.get("/saludo", saludar);   // GET  .../saludo  -> ejecuta saludar
+router.post("/datos", guardar);   // POST .../datos   -> ejecuta guardar
+```
+
+Ojo con dos detalles:
+- Se pasa la función **sin paréntesis**: `guardar`, no `guardar()`. Con paréntesis la ejecutarías al arrancar el servidor, en vez de dejarla lista para cuando llegue una petición.
+- Al importar el controlador con llaves, el nombre debe coincidir con el que se exportó: `import { registrar } from "../controladores/auth.js"`. Recuerda que en ESM la ruta lleva la extensión `.js`.
+
+**3. Cómo se arma la URL final: prefijo + ruta**
+
+La URL completa se forma uniendo dos pedazos:
+
+- el **prefijo** con el que montas el router en `app.js`, y
+- la **ruta** que declaraste dentro del router.
+
+Ejemplo con datos inventados:
+
+```js
+// en el archivo del router
+router.get("/lista", listar);
+
+// en app.js
+app.use("/api/cosas", routerCosas);
+
+// URL final: GET /api/cosas/lista
+```
+
+Para tu caso, piensa: si quieres `POST /api/auth/registro`, ¿qué prefijo va en `app.use(...)` y qué ruta va en `router.post(...)`? (Pista: el prefijo repetirá lo que comparten todas las rutas de auth, como login, yo y logout, y la ruta es solo lo que cambia.)
+
+**4. El orden en `app.js` importa**
+
+Express revisa los middlewares de arriba hacia abajo y se queda con el primero que responde. Por eso el orden recomendado es:
+
+1. `cors(...)` y `express.json()` (preparan la petición; sin `express.json()`, `req.body` llega vacío y tu validación fallaría siempre).
+2. Las rutas (`/api/salud`, y ahora tu router).
+3. Después, la ruta 404 y el middleware de errores. Van al final porque atrapan lo que ninguna ruta anterior atendió.
+
+Tu `app.js` hoy todavía no tiene el 404 ni el middleware de errores; los agregaremos en un paso propio. Por ahora lo único que debes cuidar es que tu `app.use("/api/...", router)` quede **después** de `express.json()`, y que el import del router vaya arriba con los otros `import`.
+
+**5. ¿Y si `registrar` lanza un error?**
+
+Tu controlador es `async`. En Express 5, si una función async lanza un error o una promesa se rechaza, Express lo envía solo al middleware de errores. En Express 4 había que escribir `try/catch` o `next(error)` en cada controlador; ya no. Por eso `registrar` no necesita `try/catch`.
+
+**6. Cómo probarlo en Windows**
+
+Con el servidor corriendo (`npm run dev`), tienes dos caminos. Recomiendo el primero, porque también sirve para el archivo `peticiones.http` que pide el PDF.
+
+**a) Extensión REST Client de VS Code.** Crea `backend/peticiones.http` y escribe una petición separada por `###`:
+
+```
+@api = http://localhost:3000/api
+
+### Registro con campos vacíos: debe responder 422
+POST {{api}}/auth/registro
+Content-Type: application/json
+
+{}
+```
+
+Aparece un enlace "Send Request" sobre la petición.
+
+**b) PowerShell**, sin instalar nada (en PowerShell `curl` es un alias distinto, por eso conviene `Invoke-RestMethod`):
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/auth/registro `
+  -ContentType "application/json" -Body '{}'
+```
+
+Para ver el código de estado de un error, PowerShell lanza excepción en 4xx; REST Client lo muestra más fácil.
+
+**Qué debes ver en cada caso (prueba los tres, en este orden):**
+
+| Petición | Código esperado |
+|---|---|
+| Cuerpo vacío `{}` | 422 con un mensaje por campo |
+| Todos los campos válidos y un usuario nuevo | 201, y la respuesta **no** incluye `contrasena` |
+| Repetir exactamente la misma petición anterior | 409 |
+
+Si ves un 404 con "Cannot POST /api/auth/registro", la URL no coincide: revisa el prefijo, la ruta y que hayas guardado y reiniciado (`--watch` reinicia solo). Si el servidor se cae al arrancar con un error de `import`, casi siempre es una ruta de archivo mal escrita o falta el `.js`.

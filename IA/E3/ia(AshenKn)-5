@@ -1,0 +1,45 @@
+# Editar perfil de usuario de forma segura (PUT /api/auth/perfil)
+
+- **Fecha:** 2026-12-18
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Archivos afectados:** backend/src/controladores/auth.js (`actualizarPerfil`), backend/src/rutas/auth.js, backend/peticiones.http
+
+## Objetivo
+Permitir que un usuario autenticado modifique sus propios datos de perfil mediante `PUT /api/auth/perfil`, entendiendo cómo armar una actualización parcial segura con lista blanca de campos (para que nadie toque `rol`, `saldo` ni `id`), cómo tomar la identidad desde el token para evitar editar cuentas ajenas, y por qué la contraseña actual incorrecta devuelve `422` y no `401`.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+ahora necesito hacer la ruta PUT /api/auth/perfil para que un usuario logueado pueda editar sus datos (nombre, apellido, correo, nacimiento y cambiar la contraseña).
+tengo dudas con varias cosas: como hago para que no puedan cambiar su rol o saldo ni editar a otra persona, como se valida si el usuario manda solo un campo (actualizacion parcial), por que se usa Op.ne con el correo  etc
+no me pases el archivo completo para copiar, explicamelo de a poco para entender bien la logica y como probarlo
+### Respuesta 1
+¡Excelente pregunta! Esta ruta es clave porque junta varios temas de seguridad súper importantes. Vamos por paso:
+
+**1. Identidad desde el token (evitar IDOR)**
+
+Nunca pidas el `id` del usuario en la URL ni en el cuerpo (`req.body`) para saber a quién editar. Si lo haces, cualquier persona podría cambiar el número y editar la cuenta de otro (a esa vulnerabilidad se le llama **IDOR**).
+
+Como esta ruta pasa primero por tu middleware `autenticar`, el `id` real viene en `req.usuario.id`. Buscas al usuario en la base de datos con ese `id` y listo: cada persona solo puede editar su propia cuenta.
+
+**2. Lista blanca de campos (evitar asignación masiva)**
+
+Si hicieras algo como `actual.update(req.body)`, un usuario malicioso podría mandar `{ "rol": "admin", "saldo": 999999 }` y escalar privilegios gratis.
+
+La defensa es usar una **lista blanca**: del `req.body` solo lees explícitamente seis campos (`nombre`, `apellido`, `correo`, `nacimiento`, `contrasena` y `contrasenaActual`). Cualquier otro campo que manden se ignora por completo. Además, el `usuario` (login) tampoco se edita aquí para no complicar su unicidad ni invalidar tokens existentes.
+
+**3. Actualización parcial (`undefined` vs inválido)**
+
+Como el usuario puede mandar solo el nombre, o solo el correo, o todo junto, tienes que distinguir dos casos:
+- **Campo ausente (`undefined`):** no llegó en el body, así que no se toca ni se valida.
+- **Campo presente pero inválido:** sí llegó, pero viene vacío o con mal formato, así que agregas el error a tu objeto `errores`.
+
+Si al final hay errores, respondes `422`. Si no hubo errores pero tampoco llegó ningún campo válido para cambiar (por ejemplo, si mandaron solo `{ "rol": "admin" }`), respondes también `422` con `"No hay datos para actualizar."`.
+
+**4. ¿Por qué `Op.ne` al validar el correo?**
+
+Si el usuario está cambiando su correo (o mandando el mismo correo que ya tenía), tienes que comprobar que ese correo no pertenezca a *otra* persona. Con Sequelize usas `Op.ne` (*not equal*) para excluir su propio `id` de la búsqueda:
+
+```js
+where: { correo, id: { [Op.ne]: actual.id } }

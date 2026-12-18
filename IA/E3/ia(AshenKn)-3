@@ -1,0 +1,87 @@
+# Proteger una ruta con middleware de autenticación (JWT)
+
+- **Fecha:** 2026-12-18
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Archivos afectados:** backend/src/middlewares/autenticar.js (nuevo), backend/src/controladores/auth.js (`yo`), backend/src/rutas/auth.js, backend/peticiones.http
+
+## Objetivo
+Mi login ya entregaba un token, pero nada lo revisaba. Quería entender cómo una ruta decide si deja pasar o no a quien llama, cómo se lee y verifica el token en cada petición, y cómo pasar los datos del usuario al controlador `yo` para poder implementarlo y probarlo paso a paso.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+ya logre que el login me devuelva el token jwt, pero ahora estoy medio perdido con como proteger la ruta GET /api/auth/yo.
+se que tengo que usar un middleware pero no cacho bien como lee el token que manda el front, que hace exactamente jwt.verify (es lo mismo que descifrar?), ni como le paso los datos al controlador "yo" para que sepa quien esta llamando.
+no me tires el archivo completo para copiar y pegar pls, explicamelo de a poco y dime como lo pruebo en windows con rest client.
+
+### Respuesta 1
+¡Tranquilo, que es mucho más simple de lo que parece! Vamos paso por paso para que te haga *clic* cómo se conecta todo:
+
+**1. ¿Cómo llega el token al servidor? (El header `Authorization`)**
+
+Cuando el usuario hace login y recibe su token, el frontend lo guarda y lo manda en cada petición protegida dentro de una cabecera HTTP llamada `Authorization`, con este formato exacto:
+
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+
+La palabra `Bearer` es una convención que significa "portador" (básicamente: *quien porte este token tiene permiso*). En tu middleware lees `req.headers.authorization`. Lo que haces es partir ese texto por el espacio (`header.split(" ")`):
+- El primer pedazo (`partes[0]`) tiene que ser `"Bearer"`.
+- El segundo pedazo (`partes[1]`) es el token en sí.
+
+Si el header no existe, no empieza con `"Bearer "`, o no hay nada después del espacio, respondes `401` altiro y no dejas pasar a nadie.
+
+**2. ¿Qué es un middleware? (El guardia en la puerta)**
+
+En Express, un middleware es una función que se pone *antes* del controlador y recibe tres parámetros: `(req, res, next)`.
+
+Piénsalo como el guardia de una discoteca:
+- Si no traes entrada o es falsa, te dice que no (`return res.status(401).json(...)`) y ahí termina todo. El controlador nunca se entera de que llegaste.
+- Si todo está en orden, te abre la puerta llamando a `next()`. Ese `next()` es lo que le dice a Express: *"ok, pasa al siguiente paso (el controlador)"*.
+
+*Detalle importante:* siempre haz `return` cuando respondas con un `401`. Si se te olvida el `return`, el código sigue corriendo hacia abajo y puede intentar llamar a `next()` igual, lo que rompe la petición.
+
+**3. ¿`jwt.verify` es lo mismo que descifrar? (No)**
+
+Este es el mito más común con JWT. El contenido del token (el *payload*) **no está encriptado**, cualquiera puede leerlo si lo decodifica en base64. Por eso **nunca** se guarda la contraseña ni datos sensibles ahí.
+
+Lo que hace `jwt.verify(token, process.env.JWT_SECRETO)` es **revisar la firma** y la fecha de vencimiento:
+- Toma los datos del token, los vuelve a firmar usando tu `JWT_SECRETO` y compara si el resultado calza con la firma que venía pegada al token.
+- Si alguien le cambió aunque sea una letra (por ejemplo, se cambió `rol: "usuario"` a `rol: "admin"`), la firma deja de coincidir y `jwt.verify` lanza un error.
+- Si el tiempo de expiración (`expiresIn`) ya pasó, también lanza un error.
+
+Como lanza una excepción cuando falla, **siempre** va dentro de un `try/catch`. Además, te conviene devolver dos `401` distintos para que en el frontend sepan qué mensaje mostrar:
+- **Si no mandaron header/token:** `"Debes iniciar sesión."`
+- **Si cayó en el `catch` (falso o vencido):** `"Tu sesión expiró. Inicia sesión nuevamente."`
+
+**4. ¿Cómo le paso el usuario a `yo`? (`req.usuario` como puente)**
+
+Como el objeto `req` es el mismo durante toda la petición (pasa primero por el middleware y después llega al controlador), puedes colgarle propiedades nuevas.
+
+Cuando `jwt.verify` pasa la prueba, te devuelve el objeto que metiste al hacer el login (`{ id, rol }`). Entonces en el middleware haces:
+
+req.usuario = payload;
+next();
+
+Así, cuando el controlador `yo` se ejecuta, ya no tiene que volver a leer el header ni verificar nada: simplemente lee `req.usuario.id` y busca al usuario en la base de datos con `Usuario.findByPk(req.usuario.id)` para devolver sus datos (acordándote de quitar `contrasena`).
+
+*¿Por qué no guardamos el correo o el nombre en el token?* Porque el token debe ser liviano y porque si el usuario cambia su nombre o correo en la BD, el token seguiría teniendo el dato viejo hasta que venza. Guardando solo `id` y `rol`, `yo` siempre trae los datos frescos.
+
+**5. El orden en la ruta lo es todo**
+
+En `backend/src/rutas/auth.js`, conectas el middleware así:
+
+router.get("/yo", autenticar, yo);
+
+Express lee esos argumentos **de izquierda a derecha**: primero ejecuta `autenticar`. Solo si `autenticar` llama a `next()`, Express ejecuta `yo`. Si los pusieras al revés (`yo, autenticar`), el controlador respondería primero y cualquiera podría entrar sin estar logueado.
+
+**6. Cómo probarlo en Windows con REST Client**
+
+En tu archivo `backend/peticiones.http` agrega las tres pruebas separadas siempre por `###` (fíjate de no dejar dos líneas `GET` o `POST` seguidas porque REST Client se marea). Y acuérdate de guardar el archivo con `Ctrl + S` antes de darle a *Send Request*, porque si no el servidor sigue leyendo la versión vieja.
+
+| Petición | Código esperado |
+|---|---|
+| `GET {{api}}/auth/yo` (sin header `Authorization`) | `401` — `"Debes iniciar sesión."` |
+| `GET {{api}}/auth/yo` con `Authorization: Bearer token-falso` | `401` — `"Tu sesión expiró. Inicia sesión nuevamente."` |
+| `GET {{api}}/auth/yo` con el token real del login de `prueba1` | `200` — objeto del usuario sin `contrasena` |
+
+*(Ojo: si al agregar `yo` en `controladores/auth.js` VS Code te subraya un `export` en rojo, revisa que al pegar no haya quedado `login` sin su llave de cierre `}` o con una llave sobrante al final del archivo.)*

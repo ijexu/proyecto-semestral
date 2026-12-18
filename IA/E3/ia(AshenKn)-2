@@ -1,0 +1,50 @@
+# Validar y guardar un registro de usuario (validacion.js y controlador de auth)
+
+- **Fecha:** 2026-12-17
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Archivos afectados:** backend/src/utils/validacion.js (nuevo), backend/src/controladores/auth.js (nuevo)
+
+## Objetivo
+Necesitaba implementar el registro de usuarios en mi API de Express 5 con Sequelize. Quería aprender cómo validar el cuerpo de la petición, qué códigos HTTP corresponden a cada error, cómo guardar la contraseña con bcrypt y cómo evitar que el hash o el rol lleguen desde el cliente, para poder explicar mi propio código.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+hola, necesito implementar el registro de usuarios en mi api (express 5, sequelize y bcryptjs). mi modelo Usuario tiene nombre, apellido, usuario, correo, nacimiento, contrasena, saldo y rol.
+me puedes explicar de a poco que tengo que validar en el server, que codigos http devolver si los datos estan mal, si el usuario ya existe o si sale bien, etc.
+
+### Respuesta 1
+**1. Validar en el servidor, aunque el frontend ya valide**
+El frontend se puede saltar (cualquiera puede enviar una petición directa). Por eso el servidor revisa todo de nuevo. Una función de validación recibe `req.body` y devuelve `null` si está todo bien, o un objeto `{ campo: mensaje }`. Conviene tratar como vacío cualquier valor que no sea texto, para que un cuerpo raro (un número, `null`) no tumbe el servidor.
+
+**2. Qué código devolver**
+- `422 Unprocessable Entity`: el cuerpo llegó, pero los datos no cumplen las reglas (campos vacíos, correo mal escrito, menor de 18 años). Se responde con un mensaje por campo.
+- `409 Conflict`: los datos son válidos, pero chocan con algo que ya existe (usuario o correo repetido).
+- `201 Created`: se creó el usuario.
+
+**3. Orden del controlador**
+Primero validar, luego comprobar duplicados con una sola consulta (`findOne` con `Op.or` sobre usuario y correo), y solo al final crear. Así no se guarda nada si algo falla antes.
+
+**4. Contraseña**
+Se guarda con `bcrypt.hash(contrasena, 10)`; la contraseña original nunca se almacena. Antes de responder se borra el campo `contrasena` del objeto (`toJSON()` y `delete`), para que el hash tampoco salga hacia el cliente.
+
+**5. El rol no viene del cliente**
+Si el controlador leyera `rol` de `req.body`, cualquiera podría registrarse como administrador enviando `"rol": "admin"`. Por eso el rol se fija en el servidor (`"usuario"`). El saldo tampoco se lee del cuerpo: toma el valor por defecto del modelo.
+
+**6. Normalizar antes de comparar**
+El usuario y el correo se recortan con `trim()` y el correo se pasa a minúsculas, para que `Ana@x.cl` y `ana@x.cl` no cuenten como dos cuentas.
+
+**7. Errores en controladores async**
+En Express 5, si una función async lanza un error, Express lo manda solo al middleware de errores. Por eso no hace falta `try/catch` en cada controlador.
+
+## Qué se incorporó al proyecto
+- `utils/validacion.js`: función `validarRegistro` con validación de nombre, apellido, usuario, correo, contraseña (mínimo 4 caracteres) y fecha de nacimiento (mayor de 18 años). Devuelve `null` o `{ campo: mensaje }`.
+- `controladores/auth.js`: función `registrar` que valida (422), busca duplicados (409), guarda el hash con `bcrypt.hash(..., 10)`, fija `rol: "usuario"` y responde 201 sin `contrasena`.
+- Modificaciones mías: escribí los mensajes de error como "Falta el nombre", "Falta el apellido", etc., y cambié nombres de variables. Al probar apareció un error 500 (`regexCorreo is not defined`) porque en mi versión de `validacion.js` no había declarado la expresión regular del correo; la declaré arriba del archivo y se resolvió.
+
+## Verificación
+- `POST /api/auth/registro` con cuerpo `{}`: 422 y un mensaje por cada uno de los 6 campos.
+- Con un usuario nuevo válido (`prueba1`): 201, `"rol": "usuario"`, `"saldo": 0` y la respuesta no incluye `contrasena`. Quedó con id 4.
+- Repetir la misma petición: 409 con "Ese usuario o correo ya está en uso."
+- Entiendo la diferencia entre 422 y 409, por qué el rol se fija en el servidor y por qué se borra la contraseña antes de responder.
