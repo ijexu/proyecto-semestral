@@ -68,4 +68,14 @@ GET {{api}}/auth/yo
 Authorization: Bearer {{login.response.body.data.token}}
 
 
-# [IA E3] fin
+
+// [IA E3]
+
+### Login del administrador: debe responder 200 con token
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "usuario": "admin", "contrasena": "12345678" }
+
+// [IA E3] fin

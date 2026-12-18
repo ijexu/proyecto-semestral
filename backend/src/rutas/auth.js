@@ -3,7 +3,9 @@ import { Router } from "express";
 // [IA E3] Inicio
 import { registrar, login, yo } from "../controladores/auth.js";
 // [IA E3] final
+
 import { autenticar } from "../middlewares/autenticar.js";
+
 
 const router = Router();
 
@@ -16,5 +18,8 @@ router.post("/registro", registrar);
 router.post("/login", login);
 
 router.get("/yo", autenticar, yo);
+
+
+
 
 export default router;
