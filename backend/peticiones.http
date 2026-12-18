@@ -40,12 +40,32 @@ Content-Type: application/json
 
 { "usuario": "prueba1", "contrasena": "incorrecta" }
 
-###
+
 
 ### Login correcto: debe responder 200 con token
+# @name login
 POST {{api}}/auth/login
 Content-Type: application/json
 
 { "usuario": "prueba1", "contrasena": "1234" }
+
+
+###
+
+### Usuario actual sin token: debe responder 401
+GET {{api}}/auth/yo
+
+###
+
+### Usuario actual con token inválido: debe responder 401
+GET {{api}}/auth/yo
+Authorization: Bearer token-falso
+
+###
+
+### Usuario actual con token: debe responder 200
+GET {{api}}/auth/yo
+Authorization: Bearer {{login.response.body.data.token}}
+
 
 # [IA E3] fin

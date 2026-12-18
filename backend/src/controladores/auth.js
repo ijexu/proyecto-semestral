@@ -101,3 +101,15 @@ export async function login(req, res) {
         data: { token, usuario: limpiarUsuario(encontrado) }
     });
 }
+
+// [IA E3] Inicio
+// GET /api/auth/yo
+export async function yo(req, res) {
+    const usuario = await Usuario.findByPk(req.usuario.id);
+    if (!usuario) {
+        return res.status(401).json({ error: "Debes iniciar sesión." });
+    }
+    return res.json({ data: limpiarUsuario(usuario) });
+
+}
+// [IA E3] fin
