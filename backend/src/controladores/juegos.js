@@ -1,0 +1,103 @@
+import { Juego } from "../modelos/index.js";
+
+export async function obtenerJuegos(req, res) {
+    const juegos = await Juego.findAll();
+
+    return res.status(200).json({
+        data: juegos
+    });
+}
+
+export async function obtenerJuego(req, res) {
+    const id = req.params.id;
+
+    const juego = await Juego.findByPk(id);
+
+    if (!juego) {
+        return res.status(404).json({
+            error: "Juego no encontrado"
+        });
+    }
+
+    return res.status(200).json({
+        data: juego
+    });
+}
+
+export async function crearJuego(req, res) {
+    const {
+        nombre,
+        tipo,
+        icono,
+        descripcion,
+        apuestaMinima,
+        apuestaMaxima,
+        activo
+    } = req.body;
+
+    const juego = await Juego.create({
+        nombre,
+        tipo,
+        icono,
+        descripcion,
+        apuestaMinima,
+        apuestaMaxima,
+        activo
+    });
+
+    return res.status(201).json({
+        data: juego
+    });
+}
+
+export async function actualizarJuego(req, res) {
+    const id = req.params.id;
+
+    const juego = await Juego.findByPk(id);
+
+    if (!juego) {
+        return res.status(404).json({
+            error: "Juego no encontrado"
+        });
+    }
+
+    const {
+        nombre,
+        tipo,
+        icono,
+        descripcion,
+        apuestaMinima,
+        apuestaMaxima,
+        activo
+    } = req.body;
+
+    await juego.update({
+        nombre,
+        tipo,
+        icono,
+        descripcion,
+        apuestaMinima,
+        apuestaMaxima,
+        activo
+    });
+
+    return res.status(200).json({
+        data: juego
+    });
+}
+
+export async function eliminarJuego(req, res) {
+    const id = req.params.id;
+
+    const juego = await Juego.findByPk(id);
+
+    if (!juego) {
+        return res.status(404).json({
+            error: "Juego no encontrado"
+        });
+    }
+
+    await juego.destroy();
+
+    return res.status(204).end();
+}

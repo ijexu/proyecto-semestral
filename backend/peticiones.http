@@ -1,0 +1,22 @@
+### obtener
+GET http://localhost:3000/api/juegos
+
+### crear
+POST http://localhost:3000/api/juegos
+
+### Actualizar
+PUT http://localhost:3000/api/juegos/13
+
+### Eliminar un juego
+DELETE http://localhost:3000/api/juegos/13
+Content-Type: application/json
+
+{
+    "nombre": "Ruleta actualizada",
+    "tipo": "ruleta",
+    "icono": "🎰",
+    "descripcion": "Juego modificado mediante PUT",
+    "apuestaMinima": 200,
+    "apuestaMaxima": 6000,
+    "activo": true
+}
