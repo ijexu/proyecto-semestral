@@ -646,6 +646,32 @@ function quitarFavorito(juegoId) {
 // ---------- Movimientos de fichas (CRUD principal) ----------
  
 function obtenerMovimientos(opciones) {
+
+    // [IA E3] inicio
+    // El backend devuelve los movimientos del usuario sin filtrar: tipo y orden se aplican aquí
+    if (MODO_API === "http") {
+        const filtros = opciones || {};
+        const tipo = filtros.tipo || "todos";
+        const orden = filtros.orden || "desc";
+
+        return peticionHttp("GET", "/movimientos").then(function (respuesta) {
+            if (!respuesta.ok) return respuesta;
+            const resultado = respuesta.data
+                .filter(function (m) {
+                    return tipo === "todos" || m.tipo === tipo;
+                })
+                .sort(function (a, b) {
+                    const fa = a.fecha || "";
+                    const fb = b.fecha || "";
+                    return orden === "asc" ? fa.localeCompare(fb) : fb.localeCompare(fa);
+                });
+            return respuestaOk(resultado, respuesta.status);
+        });
+    }
+    // [IA E3] fin
+
+
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");
@@ -673,6 +699,17 @@ function obtenerMovimientos(opciones) {
  
 // Crear (depósito): suma fichas al saldo.
 function depositarFichas(monto) {
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("POST", "/movimientos/deposito", {
+            monto: Number(monto),
+            nota: "Depósito de fichas"
+        });
+    }
+    // [IA E3] fin
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");
@@ -705,6 +742,18 @@ function depositarFichas(monto) {
  
 // IA inicio · retiro de fichas (lo necesita tokens.js para los botones negativos)
 function retirarFichas(monto) {
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("POST", "/movimientos/retiro", {
+            monto: Number(monto),
+            nota: "Retiro de fichas"
+        });
+    }
+    // [IA E3] fin
+
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");
@@ -740,6 +789,17 @@ function retirarFichas(monto) {
 // "monto" es opcional: si no se envía, se apuesta la apuestaMinima del juego.
 // Debe estar entre apuestaMinima y apuestaMaxima.
 function entrarAJuego(juegoId, monto) {
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        const cuerpo = monto === undefined ? {} : { monto: Number(monto) };
+        return peticionHttp("POST", "/juegos/" + Number(juegoId) + "/entrada", cuerpo);
+    }
+    // [IA E3] fin
+
+
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");
@@ -782,6 +842,15 @@ function entrarAJuego(juegoId, monto) {
  
 // Editar: solo se puede cambiar la nota; el monto nunca se modifica.
 function actualizarNota(id, nota) {
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("PUT", "/movimientos/" + Number(id), { nota: nota });
+    }
+    // [IA E3] fin
+
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");
@@ -806,6 +875,14 @@ function actualizarNota(id, nota) {
  
 // Eliminar: borra la fila del historial; no modifica el saldo.
 function eliminarMovimiento(id) {
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("DELETE", "/movimientos/" + Number(id));
+    }
+    // [IA E3] fin
+
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");

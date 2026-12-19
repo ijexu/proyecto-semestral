@@ -1,0 +1,53 @@
+# Conectar favoritos, fichas y movimientos al backend (api.js en modo HTTP)
+
+- **Fecha:** 2026-12-19
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Proyecto / Rama:** Casino Red Label · Bloque A · `feature/auth-seguridad`
+- **Archivos afectados:** frontend/js/api.js
+
+## Objetivo
+Las funciones de favoritos, depósitos, retiros, entradas a juegos y movimientos de `api.js` solo funcionaban con datos simulados. Quería entender cómo conectarlas al backend real sin cambiar el formato que reciben las páginas ni romper el modo mock, sabiendo que el backend ya exige token y toma el usuario desde `req.usuario`.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+ahora tengo que conectar las funciones de favoritos y movimientos en api.js al backend real (obtener, agregar y quitar favoritos, y listar, depositar, retirar, entrar a juego, actualizar nota y eliminar movimiento).
+como ya estan protegidas con token y el usuario sale de req.usuario, no cacho bien que datos mandar en cada peticion ni como probarlas en la consola sin que me devuelva al login.
+explicamelo de a poco para no romper el modo mock.
+
+### Respuesta 1
+¡Vamos con eso! Como `peticionHttp` ya envía el header `Bearer` y traduce las respuestas a `{ ok, status, data, error }`, solo tienes que agregar un bloque `if (MODO_API === "http") { ... }` al inicio de cada función para no tocar el código mock.
+
+**1. Favoritos**
+- **`obtenerFavoritos`:** `GET /favoritos`.
+- **`agregarFavorito`:** `POST /favoritos` con `{ juegoId }`. No mandas el usuario porque sale del token.
+- **`quitarFavorito`:** `DELETE /favoritos/:juegoId`, que responde `204`.
+
+**2. Movimientos**
+- **`obtenerMovimientos`:** `GET /movimientos` devuelve los movimientos del usuario sin filtrar ni ordenar, así que el filtro por tipo y el orden por fecha se aplican en el navegador con la misma lógica del mock.
+- **`depositarFichas` y `retirarFichas`:** `POST /movimientos/deposito` y `POST /movimientos/retiro` con `{ monto, nota }`. A diferencia del mock (donde la nota se ponía sola), aquí se envía en el cuerpo.
+- **`entrarAJuego`:** `POST /juegos/:id/entrada`, enviando `{ monto }` solo si se indica.
+- **`actualizarNota`:** `PUT /movimientos/:id` con `{ nota }`.
+- **`eliminarMovimiento`:** `DELETE /movimientos/:id`.
+
+**3. Cómo probarlo en consola sin que te rebote al login**
+- Primero inicia sesión en modo HTTP para tener un token válido guardado en `localStorage` (si no existe, `peticionHttp` trata el `401` borrando la sesión y redirigiendo a `index.html`).
+- Activa **Preserve log** en la consola o corre las pruebas en una sola línea, porque `main.html` todavía rebota al login y recarga la página.
+- Antes de hacer commit, revisa que `MODO_API` quede en `"mock"` (y no `"mocks"`).
+
+**4. Resultados esperados al probar**
+
+| Prueba en consola (`MODO_API` en `"http"`) | Resultado esperado |
+|---|---|
+| `obtenerFavoritos()` | `200` con 3 favoritos |
+| `agregarFavorito(7)` | `409` (si ya era favorito) |
+| `quitarFavorito(7)` | `204` (y repetirlo devuelve `404`) |
+| `obtenerMovimientos()` | `200` con 6 movimientos |
+| `depositarFichas(50)` | `201` |
+| `retirarFichas(20)` | `201` |
+| `entrarAJuego(1)` (sin monto) | `201` |
+| `actualizarNota(1, ...)` | `200` |
+| `eliminarMovimiento(1)` | `204` |
+
+*(Pendientes: probar el `201` de `agregarFavorito` después de quitarlo, y probar las páginas completas en modo HTTP cuando `main.js` y `tokens.js` dejen de usar el mock.)*
