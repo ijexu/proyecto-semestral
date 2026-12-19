@@ -4,6 +4,19 @@ export async function obtenerFavoritosUsuario(req, res) {
 
     const id = req.params.id;
 
+
+    // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // Solo el propio usuario o un admin puede ver estos favoritos
+    if (Number(id) !== req.usuario.id && req.usuario.rol !== "admin") {
+        return res.status(403).json({
+            error: "No tienes permiso para esta acción."
+        });
+    }
+    // [IA E3] fin
+
+
+
+
     const usuario = await Usuario.findByPk(id, {
         attributes: ["id"],
         include: [{
@@ -28,39 +41,26 @@ export async function obtenerFavoritosUsuario(req, res) {
 
 export async function obtenerFavoritos(req, res) {
 
-    const usuarioId = Number(req.query.usuarioId);
-
-    if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
-        return res.status(422).json({
-            error: "Identificador inválido",
-            errores: {
-                usuarioId: "Debe ser un entero positivo"
-            }
-        });
-    }
-
-    const usuario = await Usuario.findByPk(usuarioId);
-
-    if (!usuario) {
-        return res.status(404).json({
-            error: "Usuario no encontrado"
-        });
-    }
-
+    
     const favoritos = await Favorito.findAll({
         where: {
-            usuarioId: usuarioId
+            usuarioId: req.usuario.id
         }
     });
 
     return res.status(200).json({
         data: favoritos
     });
+
 }
 
 export async function agregarFavorito(req, res) {
 
-    const { usuarioId, juegoId } = req.body;
+      // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // El usuario sale del token y no del cuerpo: nadie puede agregar favoritos a otro
+    const { juegoId } = req.body;
+    const usuarioId = req.usuario.id;
+    // [IA E3] fin
 
     if (
         !Number.isInteger(usuarioId) || usuarioId <= 0 ||
@@ -112,7 +112,15 @@ export async function agregarFavorito(req, res) {
 
 export async function quitarFavorito(req, res) {
 
-    const usuarioId = Number(req.query.usuarioId);
+    
+    // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // El usuario sale del token y no de la URL: nadie puede quitar favoritos de otro
+    const usuarioId = req.usuario.id;
+    // [IA E3] fin
+
+
+
+
     const juegoId = Number(req.params.juegoId);
 
     if (

@@ -10,6 +10,13 @@ import {
 export async function obtenerMovimientos(req, res) {
 
     const movimientos = await Movimiento.findAll({
+
+
+        // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+        where: { usuarioId: req.usuario.id },
+        // [IA E3] fin
+
+
         include: [{
             model: Juego,
             as: "juego"
@@ -38,11 +45,14 @@ export async function obtenerMovimiento(req, res) {
         ]
     });
 
-    if (!movimiento) {
+       // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // Si no existe o es de otro usuario, responde 404 igual (no revela que existe)
+    if (!movimiento || movimiento.usuarioId !== req.usuario.id) {
         return res.status(404).json({
             error: "Movimiento no encontrado"
         });
     }
+    // [IA E3] fin
 
     return res.status(200).json({
         data: movimiento
@@ -50,7 +60,15 @@ export async function obtenerMovimiento(req, res) {
 }
 // ---------- DEPOSITO ---------- 
 export async function realizarDeposito(req, res) {
-    const { usuarioId, monto, nota } = req.body;
+   
+    // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // El usuario sale del token y no del cuerpo: nadie puede depositar en la cuenta de otro
+   
+    const { monto, nota } = req.body;
+    const usuarioId = req.usuario.id;
+    // [IA E3] fin
+
+
 
     if (!Number.isInteger(monto) || monto <= 0 || monto > 100000) {
         return res.status(422).json({
@@ -108,7 +126,18 @@ export async function realizarDeposito(req, res) {
 }
 // ---------- RETIRO ---------- 
 export async function realizarRetiro(req, res) {
-    const { usuarioId, monto, nota } = req.body;
+
+
+    // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // El usuario sale del token y no del cuerpo: nadie puede retirar de la cuenta de otro
+
+    const { monto, nota } = req.body;
+    const usuarioId = req.usuario.id;
+
+    // [IA E3] fin
+
+
+
 
     if (!Number.isInteger(monto) || monto <= 0) {
         return res.status(422).json({
@@ -180,7 +209,14 @@ export async function realizarRetiro(req, res) {
 // -------------- CUANDO0 ENTRAS A UN JUEGO --------------
 export async function entrarAJuego(req, res) {
     const juegoId = req.params.id;
-    const { usuarioId, monto } = req.body;
+  
+
+    // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // El usuario sale del token y no del cuerpo: nadie puede apostar con las fichas de otro
+    const { monto } = req.body;
+    const usuarioId = req.usuario.id;
+    // [IA E3] fin
+
 
     const resultado = await sequelize.transaction(async (t) => {
 
@@ -303,11 +339,14 @@ export async function actualizarNota(req, res) {
 
     const movimiento = await Movimiento.findByPk(id);
 
-    if (!movimiento) {
+      // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // Si no existe o es de otro usuario, responde 404 igual
+    if (!movimiento || movimiento.usuarioId !== req.usuario.id) {
         return res.status(404).json({
             error: "Movimiento no encontrado"
         });
     }
+    // [IA E3] fin
 
     await movimiento.update({
         nota: nota.trim()
@@ -322,11 +361,14 @@ export async function eliminarMovimiento(req, res) {
 
     const movimiento = await Movimiento.findByPk(id);
 
-    if (!movimiento) {
+      // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // Si no existe o es de otro usuario, responde 404 igual
+    if (!movimiento || movimiento.usuarioId !== req.usuario.id) {
         return res.status(404).json({
             error: "Movimiento no encontrado"
         });
     }
+    // [IA E3] fin
 
     await movimiento.destroy();
 

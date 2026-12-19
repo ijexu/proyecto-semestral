@@ -30,6 +30,9 @@ router.put("/:id", autenticar, autorizarRoles("admin"), actualizarJuego);
 router.delete("/:id", autenticar, autorizarRoles("admin"), eliminarJuego);
 // [IA E3] fin
 
-router.post("/:id/entrada", entrarAJuego);
+// [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+// Entrar a un juego es para cualquier usuario con sesión, no solo para el admin
+router.post("/:id/entrada", autenticar, entrarAJuego);
+// [IA E3] fin
 
 export default router;

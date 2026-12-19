@@ -1,0 +1,41 @@
+# Proteger los endpoints privados (rutas y controladores)
+
+- **Fecha:** 2026-12-19
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Proyecto / Rama:** Casino Red Label · Bloque A · `feature/auth-seguridad`
+- **Archivos afectados:** backend/src/rutas/movimientos.js, backend/src/rutas/favoritos.js, backend/src/rutas/usuarios.js, backend/src/rutas/juegos.js, backend/src/controladores/movimientos.js, backend/src/controladores/favoritos.js
+
+## Objetivo
+Las rutas de movimientos, favoritos y entrada a juegos no exigían sesión, y los controladores confiaban en el `usuarioId` que mandaba el cliente. Cualquiera podía operar con las fichas o ver los datos de otro usuario. Quería entender cómo exigir el token en las rutas y cómo usar el usuario del token en los controladores para evitar accesos a datos ajenos.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+ahora tengo que cerrar los endpoints privados (movimientos, favoritos, usuarios y entrada a juegos) porque no piden token y los controladores leen el usuarioId que manda el cliente.
+no cacho bien como poner autenticar a todas las rutas de un archivo de una vez, como cambiar los controladores para usar el usuario del token y que responder si alguien trata de ver o editar datos de otro.
+explicamelo de a poco para entenderlo y saber que cosas cuidar al editar.
+
+### Respuesta 1
+¡Muy buen paso! Con esto cierras el acceso a los datos privados de cada usuario. Vamos por partes:
+
+**1. Exigir sesión en todas las rutas de un archivo**
+
+En vez de repetir `autenticar` en cada línea, puedes poner `router.use(autenticar)` al inicio de `rutas/movimientos.js`, `rutas/favoritos.js` y `rutas/usuarios.js`. Eso aplica el middleware a todas las rutas de ese archivo (sin token válido responden `401`). En `rutas/juegos.js`, en cambio, lo pones solo en `POST /:id/entrada`, porque el catálogo (`GET`) sigue público.
+
+**2. Usar el id del token, no el del cliente**
+
+El `usuarioId` que llega en el cuerpo o en la URL lo puede cambiar cualquiera. El único id confiable es `req.usuario.id`, que sale del JWT firmado. Por eso en depósito, retiro, entrada a un juego, agregar y quitar favoritos reemplazas la lectura del cliente por `req.usuario.id`.
+
+**3. Cómo evitar que vean o editen datos ajenos**
+- **Listar (`obtenerMovimientos`, `obtenerFavoritos`):** filtras siempre por `usuarioId: req.usuario.id`.
+- **Ver, editar nota y eliminar un movimiento:** si no existe o pertenece a otro usuario, respondes **`404`** en ambos casos para no revelar qué ids existen en la base.
+- **Favoritos de un usuario por URL (`obtenerFavoritosUsuario`):** solo permites pasar al propio usuario o a un `admin`; si no, respondes **`403`**.
+
+**4. Cuidados al editar los controladores**
+- Al reemplazar la línea donde se leía `usuarioId` por el bloque nuevo, acuérdate de borrar la original; si quedan ambas, Node falla con `"Identifier 'usuarioId' has already been declared"`.
+- Cuando saques `usuarioId` de la desestructuración (`{ ... } = req.body`), no borres las demás variables que se usan más abajo (por ejemplo `nota` en el retiro).
+- Revisa que no quede ningún comentario `// [IA E3] fin` duplicado.
+
+**5. Estado y qué queda por probar**
+Tras guardar cada cambio, confirma que el servidor reinicia sin errores. Las pruebas con peticiones reales (`401` sin token, intento de acceso a datos ajenos y `403` en favoritos de otro usuario) quedan para la tarea 14.
