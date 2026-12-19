@@ -2,8 +2,7 @@ import { Juego } from "../modelos/index.js";
 import { Op } from "sequelize";
 
 import {
-    validarMovimiento,
-    validarNota,
+    validarJuego,
     tieneErrores,
     esObjetoValido,
     convertirId,
@@ -160,6 +159,7 @@ export async function obtenerJuegos(req, res) {
     });
 }
 
+
 export async function obtenerJuego(req, res) {
 
     const id = convertirId(req.params.id);
@@ -182,6 +182,7 @@ export async function obtenerJuego(req, res) {
         data: juego
     });
 }
+
 
 export async function crearJuego(req, res) {
 
@@ -224,6 +225,7 @@ export async function crearJuego(req, res) {
         data: juego
     });
 }
+
 
 export async function actualizarJuego(req, res) {
 
@@ -283,6 +285,7 @@ export async function actualizarJuego(req, res) {
     });
 }
 
+
 export async function eliminarJuego(req, res) {
 
     const id = convertirId(req.params.id);
@@ -305,6 +308,7 @@ export async function eliminarJuego(req, res) {
 
     return res.status(204).end();
 }
+
 
 export async function obtenerTiposDeJuego(req, res) {
 
