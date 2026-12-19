@@ -23,7 +23,7 @@ const DEPOSITO_MAX = 100000;
 // Configuración del modo de la capa de API.
 // "mock": usa localStorage y mocks/*.json (comportamiento actual).
 // "http": usa el backend real en URL_API.
-const MODO_API = "mocks";
+const MODO_API = "mock";
 const URL_API = "http://localhost:3000/api";
 const CLAVE_TOKEN = PREFIJO + "token";
 // [IA E3] fin
@@ -561,6 +561,13 @@ function obtenerJuego(id) {
 // ---------- Favoritos ----------
  
 function obtenerFavoritos() {
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("GET", "/favoritos");
+    }
+    // [IA E3] fin
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");
@@ -573,6 +580,14 @@ function obtenerFavoritos() {
 }
  
 function agregarFavorito(juegoId) {
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("POST", "/favoritos", { juegoId: Number(juegoId) });
+    }
+    // [IA E3] fin
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");
@@ -601,6 +616,15 @@ function agregarFavorito(juegoId) {
 }
  
 function quitarFavorito(juegoId) {
+
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("DELETE", "/favoritos/" + Number(juegoId));
+    }
+    // [IA E3] fin
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");
