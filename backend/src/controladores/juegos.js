@@ -101,3 +101,18 @@ export async function eliminarJuego(req, res) {
 
     return res.status(204).end();
 }
+
+export async function obtenerTiposDeJuego(req, res) {
+
+    const juegos = await Juego.findAll({
+        attributes: ["tipo"],
+        group: ["tipo"],
+        order: [["tipo", "ASC"]]
+    });
+
+    const tipos = juegos.map(juego => juego.tipo);
+
+    return res.status(200).json({
+        data: tipos
+    });
+}
