@@ -21,6 +21,12 @@ function iniciar() {
   }
 
   async function dibujar() {
+
+    // [IA E3] inicio
+    const estado = document.getElementById("estado-historial");
+    estado.textContent = "Cargando...";
+    // [IA E3] fin
+
     const [rUsuario, rMovimientos] = await Promise.all([
       obtenerUsuarioActual(),
       obtenerMovimientos({ tipo: "todos", orden: "desc" })
@@ -31,13 +37,29 @@ function iniciar() {
       return;
     }
     if (!rUsuario.ok || !rMovimientos.ok) {
-      alert(rUsuario.error || rMovimientos.error);
+   
+
+        // [IA E3] inicio
+        // En vez de un alert, el error se muestra en la página con un botón para reintentar
+        estado.textContent = (rUsuario.error || rMovimientos.error) + " ";
+        const reintentar = document.createElement("button");
+        reintentar.type = "button";
+        reintentar.textContent = "Reintentar";
+        reintentar.addEventListener("click", dibujar);
+        estado.append(reintentar);
+        // [IA E3] fin
+
+
       return;
     }
 
     textoMonto.textContent = rUsuario.data.saldo.toLocaleString("es-CL");
 
     lista.textContent = ""; // vacía la lista antes de volver a llenarla
+
+        // [IA E3] inicio
+    estado.textContent = rMovimientos.data.length === 0 ? "Aún no tienes movimientos." : "";
+    // [IA E3] fin
 
     rMovimientos.data.forEach(function (movimiento) {
       const item = document.createElement("li");
