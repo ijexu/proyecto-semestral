@@ -182,3 +182,61 @@ Content-Type: application/json
 {
     "nota": "   "
 }
+
+
+# [IA E3] inicio · ia/2026-12-19_ashenkn_pruebas-autorizacion.md
+
+### Prueba 1: movimientos sin token: debe responder 401
+GET {{api}}/movimientos
+
+
+### Prueba 2: crear juego con usuario normal: debe responder 403
+POST {{api}}/juegos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.data.token}}
+
+{
+  "nombre": "Juego de prueba",
+  "tipo": "dados",
+  "icono": "🎲",
+  "descripcion": "Prueba de permisos",
+  "apuestaMinima": 10,
+  "apuestaMaxima": 100
+}
+
+
+
+
+### Prueba 3: crear juego con admin: debe responder 201
+POST {{api}}/juegos
+Content-Type: application/json
+Authorization: Bearer {{loginAdmin.response.body.data.token}}
+
+{
+  "nombre": "Juego de prueba admin",
+  "tipo": "dados",
+  "icono": "🎲",
+  "descripcion": "Prueba con administrador",
+  "apuestaMinima": 10,
+  "apuestaMaxima": 100
+}
+
+### Prueba 4: favoritos de otro usuario con usuario normal: debe responder 403
+GET {{api}}/usuarios/2/favoritos
+Authorization: Bearer {{login.response.body.data.token}}
+
+
+
+### Prueba 5: retiro con token: debe responder 201
+POST {{api}}/movimientos/retiro
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.data.token}}
+
+{
+  "monto": 10,
+  "nota": "Prueba de retiro"
+}
+
+
+
+# [IA E3] fin
