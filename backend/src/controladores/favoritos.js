@@ -1,10 +1,12 @@
 import { Usuario, Juego, Favorito } from "../modelos/index.js";
+
 import {
     validarFavorito,
     tieneErrores,
     esObjetoValido,
     convertirId
 } from "../utils/validacion.js";
+
 
 export async function obtenerFavoritosUsuario(req, res) {
 
@@ -15,6 +17,23 @@ export async function obtenerFavoritosUsuario(req, res) {
             error: "Identificador de usuario inválido"
         });
     }
+
+    if (!req.usuario) {
+        return res.status(401).json({
+            error: "Usuario no autenticado"
+        });
+    }
+
+    // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // Solo el propio usuario o un admin puede ver estos favoritos
+
+    if (id !== req.usuario.id && req.usuario.rol !== "admin") {
+        return res.status(403).json({
+            error: "No tienes permiso para esta acción."
+        });
+    }
+
+    // [IA E3] fin
 
     const usuario = await Usuario.findByPk(id, {
         attributes: ["id"],
@@ -38,15 +57,16 @@ export async function obtenerFavoritosUsuario(req, res) {
     });
 }
 
+
 export async function obtenerFavoritos(req, res) {
 
-    const usuarioId = convertirId(req.query.usuarioId);
-
-    if (usuarioId === null) {
-        return res.status(400).json({
-            error: "Identificador de usuario inválido"
+    if (!req.usuario) {
+        return res.status(401).json({
+            error: "Usuario no autenticado"
         });
     }
+
+    const usuarioId = req.usuario.id;
 
     const usuario = await Usuario.findByPk(usuarioId);
 
@@ -65,31 +85,38 @@ export async function obtenerFavoritos(req, res) {
     });
 }
 
+
 export async function agregarFavorito(req, res) {
 
+    if (!req.usuario) {
+        return res.status(401).json({
+            error: "Usuario no autenticado"
+        });
+    }
+
     if (!esObjetoValido(req.body)) {
-    return res.status(400).json({
-        error: "Cuerpo de petición inválido"
+        return res.status(400).json({
+            error: "Cuerpo de petición inválido"
+        });
+    }
+
+    // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // El usuario sale del token y no del cuerpo
+
+    const { juegoId } = req.body;
+    const usuarioId = req.usuario.id;
+
+    // [IA E3] fin
+
+    const errores = validarFavorito({
+        usuarioId,
+        juegoId
     });
-}
 
-const errores = validarFavorito(req.body);
-
-if (tieneErrores(errores)) {
-    return res.status(422).json({
-        error: "Datos inválidos",
-        errores
-    });
-}
-
-    const { usuarioId, juegoId } = req.body;
-
-    if (
-        !Number.isInteger(usuarioId) || usuarioId <= 0 ||
-        !Number.isInteger(juegoId) || juegoId <= 0
-    ) {
+    if (tieneErrores(errores)) {
         return res.status(422).json({
-            error: "Identificadores inválidos"
+            error: "Datos inválidos",
+            errores
         });
     }
 
@@ -132,14 +159,27 @@ if (tieneErrores(errores)) {
     });
 }
 
+
 export async function quitarFavorito(req, res) {
 
-    const usuarioId = convertirId(req.query.usuarioId);
+    if (!req.usuario) {
+        return res.status(401).json({
+            error: "Usuario no autenticado"
+        });
+    }
+
+    // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // El usuario sale del token y no de la URL
+
+    const usuarioId = req.usuario.id;
+
+    // [IA E3] fin
+
     const juegoId = convertirId(req.params.juegoId);
 
-    if (usuarioId === null || juegoId === null) {
+    if (juegoId === null) {
         return res.status(400).json({
-            error: "Identificadores inválidos"
+            error: "Identificador de juego inválido"
         });
     }
 

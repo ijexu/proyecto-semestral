@@ -73,7 +73,7 @@ export async function obtenerMovimientos(req, res) {
 
     // AUTENTICACIÓN Y AUTORIZACIÓN
 
-    if (!req.usuario) {
+    if (!req.usuario || !Number.isSafeInteger(req.usuario.id) || req.usuario.id <= 0) {
         return res.status(401).json({
             error: "Usuario no autenticado"
         });
@@ -297,6 +297,10 @@ export async function obtenerMovimientos(req, res) {
 
 export async function obtenerMovimiento(req, res) {
 
+    if (!req.usuario || !Number.isSafeInteger(req.usuario.id) || req.usuario.id <= 0) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+    }
+
     const id = convertirId(req.params.id);
 
     if (id === null) {
@@ -319,11 +323,14 @@ export async function obtenerMovimiento(req, res) {
         ]
     });
 
-    if (!movimiento) {
+       // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // Si no existe o es de otro usuario, responde 404 igual (no revela que existe)
+    if (!movimiento || movimiento.usuarioId !== req.usuario.id) {
         return res.status(404).json({
             error: "Movimiento no encontrado"
         });
     }
+    // [IA E3] fin
 
     return res.status(200).json({
         data: movimiento
@@ -332,13 +339,17 @@ export async function obtenerMovimiento(req, res) {
 
 export async function realizarDeposito(req, res) {
 
+    if (!req.usuario || !Number.isSafeInteger(req.usuario.id) || req.usuario.id <= 0) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+    }
+
     if (!esObjetoValido(req.body)) {
         return res.status(400).json({
             error: "Cuerpo de solicitud inválido"
         });
     }
 
-    const errores = validarMovimiento(req.body, "deposito");
+    const errores = validarMovimiento({ ...req.body, usuarioId: req.usuario.id }, "deposito");
 
     if (tieneErrores(errores)) {
         return res.status(422).json({
@@ -347,7 +358,8 @@ export async function realizarDeposito(req, res) {
         });
     }
 
-    const { usuarioId, monto, nota } = req.body;
+    const { monto, nota } = req.body;
+    const usuarioId = req.usuario.id;
 
     const resultado = await sequelize.transaction(async (t) => {
 
@@ -397,13 +409,17 @@ export async function realizarDeposito(req, res) {
 
 export async function realizarRetiro(req, res) {
 
+    if (!req.usuario || !Number.isSafeInteger(req.usuario.id) || req.usuario.id <= 0) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+    }
+
     if (!esObjetoValido(req.body)) {
         return res.status(400).json({
             error: "Cuerpo de solicitud inválido"
         });
     }
 
-    const errores = validarMovimiento(req.body, "retiro");
+    const errores = validarMovimiento({ ...req.body, usuarioId: req.usuario.id }, "retiro");
 
     if (tieneErrores(errores)) {
         return res.status(422).json({
@@ -412,7 +428,8 @@ export async function realizarRetiro(req, res) {
         });
     }
 
-    const { usuarioId, monto, nota } = req.body;
+    const { monto, nota } = req.body;
+    const usuarioId = req.usuario.id;
 
     const resultado = await sequelize.transaction(async (t) => {
 
@@ -475,6 +492,10 @@ export async function realizarRetiro(req, res) {
 
 export async function entrarAJuego(req, res) {
 
+    if (!req.usuario || !Number.isSafeInteger(req.usuario.id) || req.usuario.id <= 0) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+    }
+
     const juegoId = convertirId(req.params.id);
 
     if (juegoId === null) {
@@ -489,7 +510,7 @@ export async function entrarAJuego(req, res) {
         });
     }
 
-    const errores = validarMovimiento(req.body, "entrada");
+    const errores = validarMovimiento({ ...req.body, usuarioId: req.usuario.id }, "entrada");
 
     if (tieneErrores(errores)) {
         return res.status(422).json({
@@ -498,7 +519,8 @@ export async function entrarAJuego(req, res) {
         });
     }
 
-    const { usuarioId, monto } = req.body;
+    const { monto } = req.body;
+    const usuarioId = req.usuario.id;
 
     const resultado = await sequelize.transaction(async (t) => {
 
@@ -604,6 +626,10 @@ export async function entrarAJuego(req, res) {
 
 export async function actualizarNota(req, res) {
 
+    if (!req.usuario || !Number.isSafeInteger(req.usuario.id) || req.usuario.id <= 0) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+    }
+
     const id = convertirId(req.params.id);
 
     if (id === null) {
@@ -631,11 +657,14 @@ export async function actualizarNota(req, res) {
 
     const movimiento = await Movimiento.findByPk(id);
 
-    if (!movimiento) {
+      // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // Si no existe o es de otro usuario, responde 404 igual
+    if (!movimiento || movimiento.usuarioId !== req.usuario.id) {
         return res.status(404).json({
             error: "Movimiento no encontrado"
         });
     }
+    // [IA E3] fin
 
     await movimiento.update({
         nota: nota.trim()
@@ -648,6 +677,10 @@ export async function actualizarNota(req, res) {
 
 export async function eliminarMovimiento(req, res) {
 
+    if (!req.usuario || !Number.isSafeInteger(req.usuario.id) || req.usuario.id <= 0) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+    }
+
     const id = convertirId(req.params.id);
 
     if (id === null) {
@@ -658,11 +691,14 @@ export async function eliminarMovimiento(req, res) {
 
     const movimiento = await Movimiento.findByPk(id);
 
-    if (!movimiento) {
+      // [IA E3] inicio · ia/2026-12-19_ashenkn_proteger-endpoints.md
+    // Si no existe o es de otro usuario, responde 404 igual
+    if (!movimiento || movimiento.usuarioId !== req.usuario.id) {
         return res.status(404).json({
             error: "Movimiento no encontrado"
         });
     }
+    // [IA E3] fin
 
     await movimiento.destroy();
 

@@ -1,0 +1,42 @@
+# Eliminar el modo mock de la capa de API (api.js, config.js y config.html)
+
+- **Fecha:** 2026-12-19
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Proyecto / Rama:** Casino Red Label · Bloque A · `feature/auth-seguridad`
+- **Archivos afectados:** frontend/js/api.js, frontend/js/config.js, frontend/config.html
+
+## Objetivo
+Después de conectar todas las páginas al backend, `api.js` conservaba dos caminos por función (mock y HTTP) y una bandera `MODO_API`. Quería entender cómo quitar el código simulado sin romper lo que usan las páginas y qué partes de la interfaz dependían del mock.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+mi frontend ya anda con el backend real, asi que quiero sacar el modo mock de api.js y limpiar config.js y config.html (que todavia tenian lo del ojo y el boton de editar usuario).
+no cacho bien que funciones de api.js debo conservar, cuales borrar sin romper nada y si puedo eliminar la carpeta frontend/mocks.
+explicamelo de a poco para hacerlo ordenado.
+
+### Respuesta 1
+¡Bien! Limpiar el mock ahora te deja el código mucho más corto y fácil de mantener. Vamos por partes:
+
+**1. Qué se conserva en `api.js`**
+- `respuestaOk`, `respuestaError` y `peticionHttp`.
+- `haySesion` (ahora solo revisa si existe el token).
+- `edadDesde` (la sigue usando `register.js`).
+- Cada función de la API queda solo con su llamada directa al backend, manteniendo el mismo nombre y el mismo formato `{ ok, status, data, error }` para que el resto de las páginas no se rompa.
+
+**2. Qué se elimina de `api.js`**
+- La bandera `MODO_API` y las constantes `CLAVE_*` del mock.
+- La latencia y las fallas simuladas.
+- Las utilidades de `localStorage`: `leerRecurso`, `guardarRecurso`, `siguienteId`, `solicitud`, `usuarioEnSesion`, `nombreSesion`, `cambiarSaldo`, `restablecerDatos` y `obtenerContrasena`. Las validaciones del mock ahora las hace directamente el backend.
+
+**3. Cambios en `config.html` y `config.js`**
+- **Botón del ojo:** se elimina del HTML y se quita su lógica en `config.js`, porque el servidor solo guarda el hash de la contraseña. `pintarContrasena` queda simplificada para mostrar solo la máscara.
+- **Editar usuario:** se quita el botón de edición en `config.html`, ya que el nombre de usuario no se puede modificar.
+- **Limpieza:** en `config.js` se quita el bloque que ocultaba botones y la condición `MODO_API` al pedir la contraseña actual.
+
+**4. Qué NO borrar**
+La carpeta `frontend/mocks/` se queda intacta, porque `sembrar.js` en el backend lee esos JSON para poblar la base de datos.
+
+**5. Cómo verificar que no quedó nada roto**
+Revisa que no queden llaves sueltas tras borrar y busca en el proyecto si quedó alguna referencia a nombres del mock eliminados. Con el backend corriendo, prueba el recorrido completo en el navegador: login, `main.html`, `tokens.html` y `config.html`.

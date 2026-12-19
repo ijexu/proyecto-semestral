@@ -61,35 +61,11 @@ async function cargarDatosPerfil() {
     pintarContrasena();
 }
 
-// ---------- Ver / ocultar contraseña ----------
-const botonOjo = document.querySelector(".viewpassword-button");
-
-async function pintarContrasena() {
-    const texto = document.getElementById("password");
-
-    if (!contrasenaVisible) {
-        texto.textContent = MASCARA;
-        botonOjo.textContent = "👁";
-        botonOjo.setAttribute("aria-label", "Mostrar contraseña");
-        return;
-    }
-
-    const respuesta = await obtenerContrasena();
-    if (!respuesta.ok) {
-        alert(respuesta.error);
-        contrasenaVisible = false;
-        pintarContrasena();
-        return;
-    }
-    texto.textContent = respuesta.data.contrasena;
-    botonOjo.textContent = "🙈";
-    botonOjo.setAttribute("aria-label", "Ocultar contraseña");
+// ---------- Contraseña ----------
+// El servidor solo guarda el hash: la contraseña siempre se muestra enmascarada
+function pintarContrasena() {
+    document.getElementById("password").textContent = MASCARA;
 }
-
-botonOjo.addEventListener("click", function () {
-    contrasenaVisible = !contrasenaVisible;
-    pintarContrasena();
-});
 
 // ---------- Editar un dato ----------
 // ✎ convierte el dato en un campo de texto y el botón pasa a ✔ (guardar).
@@ -184,8 +160,8 @@ async function guardarEdicion() {
      cambios[campo] = valor;
 
     // [IA E3] inicio
-    // El backend exige la contraseña actual para cambiar la contraseña (en mock se ignora)
-    if (campo === "contrasena" && MODO_API === "http") {
+    // El backend exige la contraseña actual para cambiar la contraseña 
+    if (campo === "contrasena") {
         const actual = prompt("Para cambiar la contraseña, escribe tu contraseña actual:");
         if (actual === null) {
             guardando = false;
@@ -221,16 +197,6 @@ async function guardarEdicion() {
      cerrarEdicion();
        mostrarPerfil();
       if (campo === "contrasena") pintarContrasena(); // si el ojo está abierto, muestra la nueva
-}
-
-
-
-
-if (MODO_API === "http") {
-    const botonUsuario = document.querySelector('[data-campo="usuario"]');
-    if (botonUsuario) botonUsuario.classList.add("oculto");
-    botonOjo.style.display = "none";
-
 }
 
    document.querySelectorAll("[data-campo]").forEach(function (boton) {
