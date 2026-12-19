@@ -74,9 +74,12 @@ function pagina() {
  
       this.saldo = rUsuario.data.saldo;
       this.juegos = rJuegos.data;
-      this.favoritos = rFavoritos.data
-        .sort((a, b) => a.id - b.id)
-        .map((favorito) => favorito.juegoId);
+          // [IA E3] inicio
+      // El backend no manda "id" en los favoritos: se conserva el orden en que llegan
+      this.favoritos = rFavoritos.data.map((favorito) => favorito.juegoId);
+      // [IA E3] fin
+      
+  
       this.cargando = false;
     },
  
