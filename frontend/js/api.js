@@ -199,6 +199,15 @@ const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // completa de usuarios.
  
 function registrarUsuarios(nuevo) {
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("POST", "/auth/registro", nuevo);
+    }
+    // [IA E3] fin
+
+
     return solicitud(async function () {
         const datos = nuevo || {};
  
@@ -262,6 +271,16 @@ function iniciarSesion(usuario, contrasena) {
 }
  
 function obtenerUsuarioActual() {
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("GET", "/auth/yo");
+    }
+    // [IA E3] fin
+
+
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");
@@ -272,6 +291,16 @@ function obtenerUsuarioActual() {
 // La sesión se borra de inmediato (antes de la latencia), para que funcione
 // aunque la página cambie justo después de llamar a cerrarSesion().
 function cerrarSesion() {
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("POST", "/auth/logout");
+    }
+    // [IA E3] fin
+
+
+
     localStorage.removeItem(CLAVE_SESION);
     return solicitud(async function () {
         return respuestaOk(null);
@@ -281,6 +310,13 @@ function cerrarSesion() {
 // Edita los datos del perfil. Acepta cualquiera de estos campos (los que no se envían
 // quedan igual): nombre, apellido, usuario, correo, contrasena.
 function actualizarPerfil(cambios) {
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("PUT", "/auth/perfil", cambios);
+    }
+    // [IA E3] fin
+
     return solicitud(async function () {
         const actual = await usuarioEnSesion();
         if (!actual) return respuestaError(401, "Debes iniciar sesión.");
@@ -341,7 +377,12 @@ function obtenerContrasena() {
 }
 
 // Elimina la cuenta en sesión junto con sus movimientos y favoritos, y cierra la sesión.
-function eliminarCuenta() {
+function eliminarCuenta(contrasena) {
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("DELETE", "/auth/cuenta", { contrasena: contrasena });
+    }
+    // [IA E3] fin
     return solicitud(async function () {
         const actual = await usuarioEnSesion();
         if (!actual) return respuestaError(401, "Debes iniciar sesión.");

@@ -1,0 +1,55 @@
+- **Fecha:** 2026-12-18
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Proyecto / Rama:** Casino Red Label · Bloque A · `feature/auth-seguridad`
+- **Archivos afectados:** frontend/js/api.js, backend/.env
+
+## Objetivo
+Que las funciones de autenticación de `frontend/js/api.js` puedan trabajar contra el backend real sin romper el modo simulado (`mock`), manteniendo el formato `{ ok, status, data, error }` que ya esperan las páginas.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+necesito que las funciones de autenticacion en frontend/js/api.js puedan llamar al backend real pero sin romper el modo mock que ya tenemos.
+no cacho bien como armar una funcion peticionHttp que traduzca la respuesta del backend al formato ok, status, data, error, que pasa si no hay conexion o si el servidor responde 204 sin cuerpo, y como adaptar las 6 funciones sin reescribir todo.
+no me pases el archivo entero, explicamelo de a poco para entenderlo y dime como probarlo.
+
+### Respuesta 1
+ La idea clave aquí es crear una **capa de abstracción**: que las páginas ni se enteren si detrás hay un mock o el servidor real, porque el formato de respuesta sigue siendo el mismo. Vamos por partes:
+
+**1. La función `peticionHttp(metodo, ruta, cuerpo)`**
+
+Es el único lugar que hace `fetch` a `URL_API`. Se encarga de traducir lo que responde el backend al formato `{ ok, status, data, error }`:
+- **Si hay `422`:** conserva los `errores` por campo que manda el backend.
+- **Si responde `204`:** no intenta leer cuerpo (`.json()`), porque no viene nada.
+- **Si no hay conexión:** atrapa el error y devuelve `status: 0`.
+
+**2. Adaptar las 6 funciones sin reescribir todo**
+
+En vez de borrar el código mock, agregas un bloque `if (MODO_API === "http")` al principio de cada función que llama a `peticionHttp`. Si `MODO_API` sigue en `"mock"`, el código original corre tal cual y nada cambia en pantalla todavía:
+
+| Función | Petición en modo HTTP |
+|---|---|
+| `iniciarSesion` | `POST /auth/login` |
+| `registrarUsuarios` | `POST /auth/registro` |
+| `obtenerUsuarioActual` | `GET /auth/yo` |
+| `cerrarSesion` | `POST /auth/logout` |
+| `actualizarPerfil` | `PUT /auth/perfil` |
+| `eliminarCuenta(contrasena)` | `DELETE /auth/cuenta` con `{ contrasena }` |
+
+*Ojo con `eliminarCuenta`:* ahora recibe `contrasena` porque el backend exige confirmar con la clave. En modo mock simplemente se ignora.
+
+**3. Ojo con estos errores típicos al editar**
+- **Archivo equivocado:** no pegues `peticionHttp` en `peticiones.http` (ese archivo es de REST Client y no ejecuta JS). Si ves que Git dice `"nothing to commit"`, revisa en qué archivo estás editando.
+- **Cabecera duplicada:** al editar `eliminarCuenta`, cuida que no queden dos `function` ni dos `return solicitud`, porque rompe la sintaxis.
+- **CORS:** si el navegador bloquea la petición, revisa `ORIGEN_FRONTEND` en el `.env` del backend (debe coincidir con `http://127.0.0.1:5500`) y reinicia el servidor.
+
+**4. Cómo probarlo**
+
+| Prueba | Resultado esperado |
+|---|---|
+| `peticionHttp("POST", "/auth/login", {...})` en consola | `ok: true`, `status: 200`, `data` con token |
+| Recorrido en modo mock: login, cambiar nombre, cerrar sesión | Funciona igual que antes |
+| Consola del navegador | Sin errores (solo el `favicon.ico` 404, ajeno al código) |
+
+Las funciones completas todavía no se prueban en modo HTTP porque faltan el manejo del token (tarea 18) y su envío (tarea 19).
