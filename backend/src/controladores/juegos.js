@@ -1,17 +1,162 @@
 import { Juego } from "../modelos/index.js";
+import { Op } from "sequelize";
+
 import {
-    validarJuego,
+    validarMovimiento,
+    validarNota,
     tieneErrores,
     esObjetoValido,
-    convertirId
+    convertirId,
+    construirOrden,
+    construirPaginacion
 } from "../utils/validacion.js";
 
 export async function obtenerJuegos(req, res) {
 
-    const juegos = await Juego.findAll();
+    const {
+        buscar,
+        tipo,
+        activo,
+        minHasta,
+        orden = "nombre",
+        direccion = "ASC",
+        pagina,
+        limite
+    } = req.query;
+
+    const where = {};
+
+    // TAREA 19: Búsqueda
+
+    if (
+        buscar !== undefined &&
+        typeof buscar !== "string"
+    ) {
+        return res.status(400).json({
+            error: "Parámetro de búsqueda inválido"
+        });
+    }
+
+    if (buscar && buscar.trim().length > 0) {
+
+        const termino = `%${buscar.trim()}%`;
+
+        where[Op.or] = [
+            { nombre: { [Op.like]: termino } },
+            { descripcion: { [Op.like]: termino } }
+        ];
+    }
+
+    // TAREA 20: Filtro por categoría
+
+    const tiposPermitidos = [
+        "tragamonedas",
+        "ruleta",
+        "cartas",
+        "dados"
+    ];
+
+    if (tipo !== undefined) {
+
+        if (!tiposPermitidos.includes(tipo)) {
+            return res.status(400).json({
+                error: "Tipo de juego inválido"
+            });
+        }
+
+        where.tipo = tipo;
+    }
+
+    // TAREA 20: Filtro por estado
+
+    if (activo !== undefined) {
+
+        if (!["true", "false"].includes(activo)) {
+            return res.status(400).json({
+                error: "Estado inválido"
+            });
+        }
+
+        where.activo = activo === "true";
+    }
+
+    // TAREA 20: Filtro numérico
+
+    if (minHasta !== undefined) {
+
+        if (
+            typeof minHasta !== "string" ||
+            minHasta.length === 0 ||
+            /[^0-9]/.test(minHasta)
+        ) {
+            return res.status(400).json({
+                error: "Límite de apuesta inválido"
+            });
+        }
+
+        const limiteApuesta = Number(minHasta);
+
+        if (!Number.isSafeInteger(limiteApuesta)) {
+            return res.status(400).json({
+                error: "Límite de apuesta inválido"
+            });
+        }
+
+        where.apuestaMinima = {
+            [Op.lte]: limiteApuesta
+        };
+    }
+
+    // TAREA 21: Ordenamiento
+
+    const camposPermitidos = [
+        "id",
+        "nombre",
+        "tipo",
+        "apuestaMinima",
+        "apuestaMaxima",
+        "activo"
+    ];
+
+    const order = construirOrden(
+        orden,
+        direccion,
+        camposPermitidos
+    );
+
+    if (order === null) {
+        return res.status(400).json({
+            error: "Parámetros de ordenamiento inválidos"
+        });
+    }
+
+    // TAREA 22: Paginación
+
+    const paginacion = construirPaginacion(
+        pagina,
+        limite
+    );
+
+    if (paginacion === null) {
+        return res.status(400).json({
+            error: "Parámetros de paginación inválidos"
+        });
+    }
+
+    const { rows, count } = await Juego.findAndCountAll({
+        where,
+        order,
+        limit: paginacion.limite,
+        offset: paginacion.offset
+    });
 
     return res.status(200).json({
-        data: juegos
+        data: rows,
+        meta: {
+            pagina: paginacion.pagina,
+            limite: paginacion.limite,
+            total: count
+        }
     });
 }
 

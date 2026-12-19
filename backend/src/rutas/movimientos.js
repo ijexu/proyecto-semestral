@@ -1,5 +1,7 @@
 import { Router } from "express";
 
+import { autenticar } from "../middlewares/autenticar.js";
+
 import {
     obtenerMovimientos,
     obtenerMovimiento,
@@ -11,7 +13,7 @@ import {
 
 const router = Router();
 
-router.get("/", obtenerMovimientos);
+router.get("/", autenticar, obtenerMovimientos);
 router.get("/:id", obtenerMovimiento);
 router.post("/deposito", realizarDeposito);
 router.post("/retiro", realizarRetiro);

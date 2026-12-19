@@ -214,13 +214,16 @@ export function validarFavorito(datos) {
     return errores;
 }
 
+
+// Validación y conversión de identificadores
+
 export function convertirId(valor) {
 
     if (typeof valor !== "string") {
         return null;
     }
 
-    if (!/^[0-9]+$/.test(valor)) {
+    if (valor.length === 0 || /[^0-9]/.test(valor)) {
         return null;
     }
 
@@ -231,4 +234,69 @@ export function convertirId(valor) {
     }
 
     return id;
+}
+
+
+// Tarea 21: Ordenamiento
+
+export function construirOrden(
+    orden,
+    direccion,
+    camposPermitidos
+) {
+    if (!camposPermitidos.includes(orden)) {
+        return null;
+    }
+
+    if (typeof direccion !== "string") {
+        return null;
+    }
+
+    const direccionNormalizada =
+        direccion.trim().toUpperCase();
+
+    if (!["ASC", "DESC"].includes(direccionNormalizada)) {
+        return null;
+    }
+
+    const order = [
+        [orden, direccionNormalizada]
+    ];
+
+    if (orden !== "id") {
+        order.push(["id", "ASC"]);
+    }
+
+    return order;
+}
+
+
+// Tarea 22: Paginación
+
+export function construirPaginacion(
+    pagina = "1",
+    limite = "10"
+) {
+    const numeroPagina = convertirId(pagina);
+    const numeroLimite = convertirId(limite);
+
+    if (numeroPagina === null || numeroLimite === null) {
+        return null;
+    }
+
+    if (numeroLimite > 100) {
+        return null;
+    }
+
+    const offset = (numeroPagina - 1) * numeroLimite;
+
+    if (!Number.isSafeInteger(offset)) {
+        return null;
+    }
+
+    return {
+        pagina: numeroPagina,
+        limite: numeroLimite,
+        offset
+    };
 }

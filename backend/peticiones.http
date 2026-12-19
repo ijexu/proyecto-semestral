@@ -1,15 +1,27 @@
 @api = http://localhost:3000/api
-### Consultar juego antes de modificarlo
-GET {{api}}/juegos/1
+@token = {{login.response.body.$.data.token}}
 
-### Intentar actualización inválida - 422
-PUT {{api}}/juegos/1
+### Iniciar sesión
+# @name login
+POST {{api}}/auth/login
 Content-Type: application/json
 
 {
-    "nombre": "",
-    "apuestaMinima": -100
+    "usuario": "usuario",
+    "contrasena": "1234"
 }
 
-### Consultar juego después del intento
-GET {{api}}/juegos/1
+### Primera página
+GET http://localhost:3000/api/juegos?pagina=1&limite=5
+
+### Segunda página
+GET http://localhost:3000/api/juegos?pagina=2&limite=5
+
+### Tercera página
+GET http://localhost:3000/api/juegos?pagina=3&limite=5
+
+### Página inválida
+GET http://localhost:3000/api/juegos?pagina=0
+
+### Límite inválido
+GET http://localhost:3000/api/juegos?limite=101

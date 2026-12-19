@@ -1,25 +1,297 @@
-
 import { Movimiento, Juego, Usuario } from "../modelos/index.js";
 import sequelize from "../db.js";
+import { Op } from "sequelize";
 import {
     validarMovimiento,
     validarNota,
     tieneErrores,
     esObjetoValido,
-    convertirId
+    convertirId,
+    construirOrden,
+    construirPaginacion
 } from "../utils/validacion.js";
+
+function convertirMonto(valor) {
+
+    if (
+        typeof valor !== "string" ||
+        valor.length === 0 ||
+        /[^0-9]/.test(valor)
+    ) {
+        return null;
+    }
+
+    const numero = Number(valor);
+
+    if (!Number.isSafeInteger(numero)) {
+        return null;
+    }
+
+    return numero;
+}
+
+function convertirFecha(valor) {
+
+    if (typeof valor !== "string") {
+        return null;
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+        return null;
+    }
+
+    const fecha = new Date(valor + "T00:00:00Z");
+
+    if (Number.isNaN(fecha.getTime())) {
+        return null;
+    }
+
+    if (fecha.toISOString().slice(0, 10) !== valor) {
+        return null;
+    }
+
+    return fecha;
+}
 
 export async function obtenerMovimientos(req, res) {
 
-    const movimientos = await Movimiento.findAll({
-        include: [{
-            model: Juego,
-            as: "juego"
-        }]
+    const {
+        buscar,
+        usuarioId,
+        tipo,
+        montoMin,
+        montoMax,
+        fechaDesde,
+        fechaHasta,
+        orden = "fecha",
+        direccion = "DESC",
+        pagina,
+        limite
+    } = req.query;
+
+    const where = {};
+
+    // AUTENTICACIÓN Y AUTORIZACIÓN
+
+    if (!req.usuario) {
+        return res.status(401).json({
+            error: "Usuario no autenticado"
+        });
+    }
+
+    if (req.usuario.rol !== "admin") {
+        where.usuarioId = req.usuario.id;
+    }
+
+    // TAREA 19: BÚSQUEDA
+
+    if (
+        buscar !== undefined &&
+        typeof buscar !== "string"
+    ) {
+        return res.status(400).json({
+            error: "Parámetro de búsqueda inválido"
+        });
+    }
+
+    if (buscar && buscar.trim().length > 0) {
+        where.nota = {
+            [Op.like]: `%${buscar.trim()}%`
+        };
+    }
+
+    // TAREA 20: FILTRO POR USUARIO
+
+    if (usuarioId !== undefined) {
+
+        const id = convertirId(usuarioId);
+
+        if (id === null) {
+            return res.status(400).json({
+                error: "Identificador de usuario inválido"
+            });
+        }
+
+        if (
+            req.usuario.rol !== "admin" &&
+            id !== req.usuario.id
+        ) {
+            return res.status(403).json({
+                error: "No tienes permiso para consultar estos movimientos"
+            });
+        }
+
+        where.usuarioId = id;
+    }
+
+    // TAREA 20: FILTRO POR TIPO
+
+    const tiposPermitidos = [
+        "deposito",
+        "retiro",
+        "entrada"
+    ];
+
+    if (tipo !== undefined) {
+
+        if (!tiposPermitidos.includes(tipo)) {
+            return res.status(400).json({
+                error: "Tipo de movimiento inválido"
+            });
+        }
+
+        where.tipo = tipo;
+    }
+
+    // TAREA 20: VALIDAR MONTOS
+
+    const minimo = montoMin !== undefined
+        ? convertirMonto(montoMin)
+        : undefined;
+
+    const maximo = montoMax !== undefined
+        ? convertirMonto(montoMax)
+        : undefined;
+
+    if (minimo === null || maximo === null) {
+        return res.status(400).json({
+            error: "Monto inválido"
+        });
+    }
+
+    if (
+        minimo !== undefined &&
+        maximo !== undefined &&
+        minimo > maximo
+    ) {
+        return res.status(400).json({
+            error: "El monto mínimo supera al máximo"
+        });
+    }
+
+    // TAREA 20: CONSTRUIR FILTRO DE MONTOS
+
+    const rangoMonto = {};
+
+    if (minimo !== undefined) {
+        rangoMonto[Op.gte] = minimo;
+    }
+
+    if (maximo !== undefined) {
+        rangoMonto[Op.lte] = maximo;
+    }
+
+    if (
+        minimo !== undefined ||
+        maximo !== undefined
+    ) {
+        where.monto = rangoMonto;
+    }
+
+    // TAREA 20: VALIDAR FECHAS
+
+    const desde = fechaDesde !== undefined
+        ? convertirFecha(fechaDesde)
+        : undefined;
+
+    const hasta = fechaHasta !== undefined
+        ? convertirFecha(fechaHasta)
+        : undefined;
+
+    if (desde === null || hasta === null) {
+        return res.status(400).json({
+            error: "Fecha inválida"
+        });
+    }
+
+    if (
+        desde !== undefined &&
+        hasta !== undefined &&
+        desde > hasta
+    ) {
+        return res.status(400).json({
+            error: "Intervalo de fechas inválido"
+        });
+    }
+
+    // TAREA 20: CONSTRUIR FILTRO DE FECHAS
+
+    const rangoFecha = {};
+
+    if (desde !== undefined) {
+        rangoFecha[Op.gte] = desde;
+    }
+
+    if (hasta !== undefined) {
+
+        const siguienteDia = new Date(hasta);
+
+        siguienteDia.setUTCDate(
+            siguienteDia.getUTCDate() + 1
+        );
+
+        rangoFecha[Op.lt] = siguienteDia;
+    }
+
+    if (
+        desde !== undefined ||
+        hasta !== undefined
+    ) {
+        where.fecha = rangoFecha;
+    }
+
+    // TAREA 21: ORDENAMIENTO
+
+    const camposPermitidos = [
+        "id",
+        "tipo",
+        "monto",
+        "fecha"
+    ];
+
+    const order = construirOrden(
+        orden,
+        direccion,
+        camposPermitidos
+    );
+
+    if (order === null) {
+        return res.status(400).json({
+            error: "Parámetros de ordenamiento inválidos"
+        });
+    }
+
+    // TAREA 22: PAGINACIÓN
+    const paginacion = construirPaginacion(pagina, limite);
+
+    if (paginacion === null) {
+        return res.status(400).json({
+            error: "Parámetros de paginación inválidos"
+        });
+    }
+
+    // EJECUTAR CONSULTA
+    const { rows, count } = await Movimiento.findAndCountAll({
+        where,
+        order,
+        limit: paginacion.limite,
+        offset: paginacion.offset,
+        include: [
+            {
+                model: Juego,
+                as: "juego",
+                required: false
+            }
+        ]
     });
 
     return res.status(200).json({
-        data: movimientos
+        data: rows,
+        meta: {
+            pagina: paginacion.pagina,
+            limite: paginacion.limite,
+            total: count
+        }
     });
 }
 
