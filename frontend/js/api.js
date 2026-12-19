@@ -13,7 +13,30 @@ const CLAVE_FALLA = PREFIJO + "prob_falla";
 const LATENCIA_MIN = 300;
 const LATENCIA_MAX = 800;
 const DEPOSITO_MAX = 100000;
+
 // [IA] fin
+
+
+
+
+// [IA E3] inicio
+// Configuración del modo de la capa de API.
+// "mock": usa localStorage y mocks/*.json (comportamiento actual).
+// "http": usa el backend real en URL_API.
+const MODO_API = "mock";
+const URL_API = "http://localhost:3000/api";
+const CLAVE_TOKEN = PREFIJO + "token";
+// [IA E3] fin
+
+
+
+
+
+
+
+
+
+
  
 function esperar(ms) {
     return new Promise(function (resolve){
@@ -126,9 +149,17 @@ function nombreSesion() {
  
 // Solo revisa si hay sesión guardada (sirve para proteger vistas privadas).
 function haySesion() {
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        try {
+            return localStorage.getItem(CLAVE_TOKEN) !== null;
+        } catch (error) {
+            return false;
+        }
+    }
+    // [IA E3] fin
     return nombreSesion() !== null;
 }
- 
 async function usuarioEnSesion() {
     const nombre = nombreSesion();
     if (nombre === null) return null;
@@ -176,6 +207,15 @@ const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // completa de usuarios.
  
 function registrarUsuarios(nuevo) {
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("POST", "/auth/registro", nuevo);
+    }
+    // [IA E3] fin
+
+
     return solicitud(async function () {
         const datos = nuevo || {};
  
@@ -221,6 +261,27 @@ function registrarUsuarios(nuevo) {
 }
  
 function iniciarSesion(usuario, contrasena) {
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("POST", "/auth/login", {
+            usuario: usuario,
+            contrasena: contrasena
+        }).then(function (respuesta) {
+            if (respuesta.ok) {
+                try {
+                    localStorage.setItem(CLAVE_TOKEN, respuesta.data.token);
+                } catch (error) { /* sin almacenamiento: la sesión no persistirá */ }
+                return respuestaOk(respuesta.data.usuario, respuesta.status);
+            }
+            return respuesta;
+        });
+    }
+    // [IA E3] fin
+
+
+
+
     return solicitud(async function () {
         const usuarios = await leerRecurso(CLAVE_USUARIOS, "usuarios");
  
@@ -239,6 +300,16 @@ function iniciarSesion(usuario, contrasena) {
 }
  
 function obtenerUsuarioActual() {
+
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("GET", "/auth/yo");
+    }
+    // [IA E3] fin
+
+
+
     return solicitud(async function () {
         const usuario = await usuarioEnSesion();
         if (!usuario) return respuestaError(401, "Debes iniciar sesión.");
@@ -249,6 +320,18 @@ function obtenerUsuarioActual() {
 // La sesión se borra de inmediato (antes de la latencia), para que funcione
 // aunque la página cambie justo después de llamar a cerrarSesion().
 function cerrarSesion() {
+
+
+     if (MODO_API === "http") {
+        // Se lee el token antes de borrarlo, para que logout aún lo reciba (tarea 19)
+        const respuesta = peticionHttp("POST", "/auth/logout");
+        try {
+            localStorage.removeItem(CLAVE_TOKEN);
+        } catch (error) { /* sin almacenamiento */ }
+        return respuesta;
+    }
+
+
     localStorage.removeItem(CLAVE_SESION);
     return solicitud(async function () {
         return respuestaOk(null);
@@ -258,6 +341,13 @@ function cerrarSesion() {
 // Edita los datos del perfil. Acepta cualquiera de estos campos (los que no se envían
 // quedan igual): nombre, apellido, usuario, correo, contrasena.
 function actualizarPerfil(cambios) {
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("PUT", "/auth/perfil", cambios);
+    }
+    // [IA E3] fin
+
     return solicitud(async function () {
         const actual = await usuarioEnSesion();
         if (!actual) return respuestaError(401, "Debes iniciar sesión.");
@@ -318,7 +408,26 @@ function obtenerContrasena() {
 }
 
 // Elimina la cuenta en sesión junto con sus movimientos y favoritos, y cierra la sesión.
-function eliminarCuenta() {
+function eliminarCuenta(contrasena) {
+
+
+       // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("DELETE", "/auth/cuenta", { contrasena: contrasena })
+            .then(function (respuesta) {
+                // Solo se borra el token si el servidor eliminó la cuenta (204).
+                // Un error de contraseña (422) no debe cerrar la sesión.
+                if (respuesta.ok) {
+                    try {
+                        localStorage.removeItem(CLAVE_TOKEN);
+                    } catch (error) { /* sin almacenamiento */ }
+                }
+                return respuesta;
+            });
+    }
+    // [IA E3] fin
+
+
     return solicitud(async function () {
         const actual = await usuarioEnSesion();
         if (!actual) return respuestaError(401, "Debes iniciar sesión.");
@@ -633,3 +742,56 @@ function eliminarMovimiento(id) {
     });
 }
 // [IA] fin
+
+
+// [IA E3] inicio
+// Llama al backend real y traduce su respuesta al formato { ok, status, data, error }
+// que ya usan todas las páginas. Si la respuesta trae "errores" por campo, los conserva.
+async function peticionHttp(metodo, ruta, cuerpo) {
+    const opciones = {
+        method: metodo,
+        headers: {}
+    };
+
+    // [IA E3] inicio
+    // Si hay token guardado, se envía en cada petición como Bearer
+    try {
+        const token = localStorage.getItem(CLAVE_TOKEN);
+        if (token) opciones.headers["Authorization"] = "Bearer " + token;
+    } catch (error) { /* sin almacenamiento: se envía sin token */ }
+    // [IA E3] fin
+
+    if (cuerpo !== undefined) {
+        opciones.headers["Content-Type"] = "application/json";
+        opciones.body = JSON.stringify(cuerpo);
+    }
+
+    let res;
+    try {
+        res = await fetch(URL_API + ruta, opciones);
+    } catch (error) {
+        return respuestaError(0, "No se pudo conectar con el servidor.");
+    }
+
+    // 204 No Content: no hay cuerpo que leer
+    if (res.status === 204) return respuestaOk(null, 204);
+
+    let json = null;
+    try {
+        json = await res.json();
+    } catch (error) {
+        json = null;
+    }
+
+    if (res.ok) {
+        return respuestaOk(json ? json.data : null, res.status);
+    }
+
+    const resultado = respuestaError(
+        res.status,
+        (json && json.error) || "No se pudo completar la operación."
+    );
+    if (json && json.errores) resultado.errores = json.errores;
+    return resultado;
+}
+// [IA E3] fin

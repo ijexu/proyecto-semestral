@@ -1,6 +1,15 @@
-PUT http://localhost:3000/api/movimientos/1
+@api = http://localhost:3000/api
+### Consultar juego antes de modificarlo
+GET {{api}}/juegos/1
+
+### Intentar actualización inválida - 422
+PUT {{api}}/juegos/1
 Content-Type: application/json
 
 {
-    "nota": "   "
+    "nombre": "",
+    "apuestaMinima": -100
 }
+
+### Consultar juego después del intento
+GET {{api}}/juegos/1

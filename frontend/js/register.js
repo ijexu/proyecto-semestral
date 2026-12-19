@@ -43,7 +43,17 @@ formulario.addEventListener("submit", async function (evento) {
      if (respuesta.ok) {
         window.location.href = "index.html";
     } else {
-        alert(respuesta.error);
+       
+        // [IA E3] inicio
+        // En un 422 el backend manda un mensaje por campo en "errores": se muestran todos
+        let mensaje = respuesta.error;
+        if (respuesta.errores) {
+            mensaje = Object.values(respuesta.errores).join("\n");
+        }
+        alert(mensaje);
+        // [IA E3] fin
+
+
         if (boton) boton.disabled = false;
     }
 });

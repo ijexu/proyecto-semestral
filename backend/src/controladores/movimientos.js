@@ -1,10 +1,12 @@
+
 import { Movimiento, Juego, Usuario } from "../modelos/index.js";
 import sequelize from "../db.js";
 import {
     validarMovimiento,
     validarNota,
     tieneErrores,
-    esObjetoValido
+    esObjetoValido,
+    convertirId
 } from "../utils/validacion.js";
 
 export async function obtenerMovimientos(req, res) {
@@ -22,7 +24,14 @@ export async function obtenerMovimientos(req, res) {
 }
 
 export async function obtenerMovimiento(req, res) {
-    const id = req.params.id;
+
+    const id = convertirId(req.params.id);
+
+    if (id === null) {
+        return res.status(400).json({
+            error: "Identificador inválido"
+        });
+    }
 
     const movimiento = await Movimiento.findByPk(id, {
         include: [
@@ -48,18 +57,25 @@ export async function obtenerMovimiento(req, res) {
         data: movimiento
     });
 }
-// ---------- DEPOSITO ---------- 
-export async function realizarDeposito(req, res) {
-    const { usuarioId, monto, nota } = req.body;
 
-    if (!Number.isInteger(monto) || monto <= 0 || monto > 100000) {
-        return res.status(422).json({
-            error: "Monto inválido",
-            errores: {
-                monto: "Debe ser un entero entre 1 y 100000"
-            }
+export async function realizarDeposito(req, res) {
+
+    if (!esObjetoValido(req.body)) {
+        return res.status(400).json({
+            error: "Cuerpo de solicitud inválido"
         });
     }
+
+    const errores = validarMovimiento(req.body, "deposito");
+
+    if (tieneErrores(errores)) {
+        return res.status(422).json({
+            error: "Datos inválidos",
+            errores
+        });
+    }
+
+    const { usuarioId, monto, nota } = req.body;
 
     const resultado = await sequelize.transaction(async (t) => {
 
@@ -106,18 +122,25 @@ export async function realizarDeposito(req, res) {
         data: resultado
     });
 }
-// ---------- RETIRO ---------- 
-export async function realizarRetiro(req, res) {
-    const { usuarioId, monto, nota } = req.body;
 
-    if (!Number.isInteger(monto) || monto <= 0) {
-        return res.status(422).json({
-            error: "Monto inválido",
-            errores: {
-                monto: "Debe ser un entero positivo"
-            }
+export async function realizarRetiro(req, res) {
+
+    if (!esObjetoValido(req.body)) {
+        return res.status(400).json({
+            error: "Cuerpo de solicitud inválido"
         });
     }
+
+    const errores = validarMovimiento(req.body, "retiro");
+
+    if (tieneErrores(errores)) {
+        return res.status(422).json({
+            error: "Datos inválidos",
+            errores
+        });
+    }
+
+    const { usuarioId, monto, nota } = req.body;
 
     const resultado = await sequelize.transaction(async (t) => {
 
@@ -177,9 +200,32 @@ export async function realizarRetiro(req, res) {
         data: resultado
     });
 }
-// -------------- CUANDO0 ENTRAS A UN JUEGO --------------
+
 export async function entrarAJuego(req, res) {
-    const juegoId = req.params.id;
+
+    const juegoId = convertirId(req.params.id);
+
+    if (juegoId === null) {
+        return res.status(400).json({
+            error: "Identificador de juego inválido"
+        });
+    }
+
+    if (!esObjetoValido(req.body)) {
+        return res.status(400).json({
+            error: "Cuerpo de solicitud inválido"
+        });
+    }
+
+    const errores = validarMovimiento(req.body, "entrada");
+
+    if (tieneErrores(errores)) {
+        return res.status(422).json({
+            error: "Datos inválidos",
+            errores
+        });
+    }
+
     const { usuarioId, monto } = req.body;
 
     const resultado = await sequelize.transaction(async (t) => {
@@ -285,21 +331,31 @@ export async function entrarAJuego(req, res) {
 }
 
 export async function actualizarNota(req, res) {
-    const id = req.params.id;
-    const { nota } = req.body;
 
-    if (
-        typeof nota !== "string" ||
-        nota.trim().length === 0 ||
-        nota.trim().length > 60
-    ) {
-        return res.status(422).json({
-            error: "Nota inválida",
-            errores: {
-                nota: "Debe contener entre 1 y 60 caracteres"
-            }
+    const id = convertirId(req.params.id);
+
+    if (id === null) {
+        return res.status(400).json({
+            error: "Identificador inválido"
         });
     }
+
+    if (!esObjetoValido(req.body)) {
+        return res.status(400).json({
+            error: "Cuerpo de solicitud inválido"
+        });
+    }
+
+    const errores = validarNota(req.body);
+
+    if (tieneErrores(errores)) {
+        return res.status(422).json({
+            error: "Datos inválidos",
+            errores
+        });
+    }
+
+    const { nota } = req.body;
 
     const movimiento = await Movimiento.findByPk(id);
 
@@ -317,8 +373,16 @@ export async function actualizarNota(req, res) {
         data: movimiento
     });
 }
+
 export async function eliminarMovimiento(req, res) {
-    const id = req.params.id;
+
+    const id = convertirId(req.params.id);
+
+    if (id === null) {
+        return res.status(400).json({
+            error: "Identificador inválido"
+        });
+    }
 
     const movimiento = await Movimiento.findByPk(id);
 

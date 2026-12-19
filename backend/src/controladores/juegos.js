@@ -2,10 +2,12 @@ import { Juego } from "../modelos/index.js";
 import {
     validarJuego,
     tieneErrores,
-    esObjetoValido
+    esObjetoValido,
+    convertirId
 } from "../utils/validacion.js";
 
 export async function obtenerJuegos(req, res) {
+
     const juegos = await Juego.findAll();
 
     return res.status(200).json({
@@ -14,7 +16,14 @@ export async function obtenerJuegos(req, res) {
 }
 
 export async function obtenerJuego(req, res) {
-    const id = req.params.id;
+
+    const id = convertirId(req.params.id);
+
+    if (id === null) {
+        return res.status(400).json({
+            error: "Identificador inválido"
+        });
+    }
 
     const juego = await Juego.findByPk(id);
 
@@ -73,7 +82,15 @@ export async function crearJuego(req, res) {
 
 export async function actualizarJuego(req, res) {
 
-    const juego = await Juego.findByPk(req.params.id);
+    const id = convertirId(req.params.id);
+
+    if (id === null) {
+        return res.status(400).json({
+            error: "Identificador inválido"
+        });
+    }
+
+    const juego = await Juego.findByPk(id);
 
     if (!juego) {
         return res.status(404).json({
@@ -122,7 +139,14 @@ export async function actualizarJuego(req, res) {
 }
 
 export async function eliminarJuego(req, res) {
-    const id = req.params.id;
+
+    const id = convertirId(req.params.id);
+
+    if (id === null) {
+        return res.status(400).json({
+            error: "Identificador inválido"
+        });
+    }
 
     const juego = await Juego.findByPk(id);
 

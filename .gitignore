@@ -1,7 +1,19 @@
 info.txt
+
+# Dependencias
 node_modules/
+
+# Variables de entorno
 .env
+
+# Bases de datos SQLite
 backend/data/*.sqlite
 backend/data/*.sqlite-*
+backend/datos/*.sqlite
+backend/datos/*.sqlite-*
+
+# Configuración del editor
 .vscode/
+
+# Registros
 *.log

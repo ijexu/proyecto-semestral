@@ -1,8 +1,20 @@
 import { Usuario, Juego, Favorito } from "../modelos/index.js";
+import {
+    validarFavorito,
+    tieneErrores,
+    esObjetoValido,
+    convertirId
+} from "../utils/validacion.js";
 
 export async function obtenerFavoritosUsuario(req, res) {
 
-    const id = req.params.id;
+    const id = convertirId(req.params.id);
+
+    if (id === null) {
+        return res.status(400).json({
+            error: "Identificador de usuario inválido"
+        });
+    }
 
     const usuario = await Usuario.findByPk(id, {
         attributes: ["id"],
@@ -28,14 +40,11 @@ export async function obtenerFavoritosUsuario(req, res) {
 
 export async function obtenerFavoritos(req, res) {
 
-    const usuarioId = Number(req.query.usuarioId);
+    const usuarioId = convertirId(req.query.usuarioId);
 
-    if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
-        return res.status(422).json({
-            error: "Identificador inválido",
-            errores: {
-                usuarioId: "Debe ser un entero positivo"
-            }
+    if (usuarioId === null) {
+        return res.status(400).json({
+            error: "Identificador de usuario inválido"
         });
     }
 
@@ -48,9 +57,7 @@ export async function obtenerFavoritos(req, res) {
     }
 
     const favoritos = await Favorito.findAll({
-        where: {
-            usuarioId: usuarioId
-        }
+        where: { usuarioId }
     });
 
     return res.status(200).json({
@@ -59,6 +66,21 @@ export async function obtenerFavoritos(req, res) {
 }
 
 export async function agregarFavorito(req, res) {
+
+    if (!esObjetoValido(req.body)) {
+    return res.status(400).json({
+        error: "Cuerpo de petición inválido"
+    });
+}
+
+const errores = validarFavorito(req.body);
+
+if (tieneErrores(errores)) {
+    return res.status(422).json({
+        error: "Datos inválidos",
+        errores
+    });
+}
 
     const { usuarioId, juegoId } = req.body;
 
@@ -112,14 +134,11 @@ export async function agregarFavorito(req, res) {
 
 export async function quitarFavorito(req, res) {
 
-    const usuarioId = Number(req.query.usuarioId);
-    const juegoId = Number(req.params.juegoId);
+    const usuarioId = convertirId(req.query.usuarioId);
+    const juegoId = convertirId(req.params.juegoId);
 
-    if (
-        !Number.isInteger(usuarioId) || usuarioId <= 0 ||
-        !Number.isInteger(juegoId) || juegoId <= 0
-    ) {
-        return res.status(422).json({
+    if (usuarioId === null || juegoId === null) {
+        return res.status(400).json({
             error: "Identificadores inválidos"
         });
     }
@@ -133,7 +152,7 @@ export async function quitarFavorito(req, res) {
 
     if (eliminados === 0) {
         return res.status(404).json({
-            error: "El juego no está en tus favoritos"
+            error: "Favorito no encontrado"
         });
     }
 

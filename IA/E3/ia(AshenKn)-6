@@ -1,0 +1,51 @@
+# Eliminación segura de cuenta (DELETE /api/auth/cuenta)
+
+- **Fecha:** 2026-12-18
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Proyecto / Rama:** Casino Red Label · Bloque A (Autenticación y seguridad) · `feature/auth-seguridad`
+- **Archivos afectados:** backend/src/controladores/auth.js (`eliminarCuenta`), backend/src/rutas/auth.js, backend/peticiones.http
+
+## Objetivo
+Permitir que un usuario autenticado elimine su propia cuenta de forma segura mediante `DELETE /api/auth/cuenta`, sin que nadie pueda borrar la cuenta de otra persona, protegiendo al último administrador y evitando dejar datos huérfanos en la base de datos.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+que es eliminar la cuenta con DELETE /api/auth/cuenta
+tengo dudas con como borrar sin que nadie borre la cuenta de otro, como evitar dejar datos huerfanos en favoritos y movimientos (porque no tienen onDelete) y que pasa si el que se quiere borrar es el unico admin.
+tampoco cacho si cuando ponen mal la clave para confirmar debo devolver 401 o 422.
+no me des el archivo entero, explicamelo de a poco para entenderlo bien y como probarlo sin perder mis usuarios reales.
+
+### Respuesta 1
+ Esta es muy buena para aprender sobre seguridad e integridad en la base de datos. Además, no necesitas modificar `modelos/index.js`, `Movimiento`, `Favorito` ni ningún archivo de tu compañero. Vamos por partes:
+
+**1. Identidad desde el token (evitar IDOR)**
+
+Al igual que al editar el perfil, nunca pidas un `id` en la URL ni en el cuerpo. Sacas el `id` directo de `req.usuario.id` (que dejó tu middleware `autenticar`). Así te aseguras de que cada persona solo pueda borrar su propia cuenta.
+
+**2. Confirmación con contraseña (y por qué `422`, no `401`)**
+
+Como borrar la cuenta es irreversible, pide que en el cuerpo manden `contrasena` y compárala con `bcrypt.compare` contra el hash guardado. Así, si a alguien le roban el token, no le basta para destruir la cuenta.
+
+- Si falta la contraseña o es incorrecta, devuelve **`422`** (no `401`).
+- ¿Por qué? Porque en la tarea 26 el frontend tratará cualquier `401` como sesión vencida y cerrará la sesión. Un simple error de tipeo al confirmar no debe expulsar al usuario.
+
+**3. Protección del último administrador**
+
+Antes de borrar, revisa si el usuario tiene rol `"admin"`. Si es así, cuenta cuántos administradores existen con `Usuario.count(...)`. Si solo queda uno, responde **`409 Conflict`**. De esta forma el sistema nunca se queda sin administrador.
+
+**4. Borrado manual dentro de una transacción**
+
+Como ninguna relación en `modelos/index.js` define `onDelete`, no sabemos si la base borraría en cascada o rechazaría el borrado (en SQLite depende de si las claves foráneas están activas). Por eso la mejor decisión es borrar a mano usando `sequelize.transaction`:
+
+1. Primero borras los registros de `Favorito` de ese usuario.
+2. Luego borras los registros de `Movimiento`.
+3. Al final borras al `Usuario`.
+
+El orden importa porque `usuarioId` es `NOT NULL` en ambas tablas y no pueden quedar registros sin dueño. Además, al ir todo dentro de una transacción, se cumple el "todo o nada": si algo falla a la mitad, no se borra nada.
+
+Para esto, en `controladores/auth.js` actualizas el import a `{ Usuario, Favorito, Movimiento }`, importas `sequelize` desde `../db.js` y montas en `rutas/auth.js`:
+
+```js
+router.delete("/cuenta", autenticar, eliminarCuenta);
