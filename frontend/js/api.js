@@ -23,7 +23,7 @@ const DEPOSITO_MAX = 100000;
 // Configuración del modo de la capa de API.
 // "mock": usa localStorage y mocks/*.json (comportamiento actual).
 // "http": usa el backend real en URL_API.
-const MODO_API = "mock";
+const MODO_API = "http";
 const URL_API = "http://localhost:3000/api";
 const CLAVE_TOKEN = PREFIJO + "token";
 // [IA E3] fin
@@ -457,6 +457,40 @@ function eliminarCuenta(contrasena) {
 // ---------- Juegos ----------
  
 function obtenerJuegos(opciones) {
+
+
+
+    // [IA E3] inicio
+    // En modo HTTP el backend devuelve todos los juegos: la búsqueda, el tipo y el orden se aplican aquí
+    if (MODO_API === "http") {
+        const filtros = opciones || {};
+        const texto = (filtros.busqueda || "").trim().toLowerCase();
+        const tipo = filtros.tipo || "todos";
+        const orden = filtros.orden || "asc";
+
+        return peticionHttp("GET", "/juegos").then(function (respuesta) {
+            if (!respuesta.ok) return respuesta;
+            const resultado = respuesta.data
+                .filter(function (juego) {
+                    return juego.nombre.toLowerCase().includes(texto);
+                })
+                .filter(function (juego) {
+                    return tipo === "todos" || juego.tipo === tipo;
+                })
+                .sort(function (a, b) {
+                    return orden === "desc"
+                        ? b.nombre.localeCompare(a.nombre)
+                        : a.nombre.localeCompare(b.nombre);
+                });
+            return respuestaOk(resultado, respuesta.status);
+        });
+    }
+    // [IA E3] fin
+
+
+
+
+
     return solicitud(async function () {
         const filtros = opciones || {};
         const texto = (filtros.busqueda || "").trim().toLowerCase();
@@ -481,6 +515,21 @@ function obtenerJuegos(opciones) {
 }
  
 function obtenerTiposDeJuego() {
+
+    // [IA E3] inicio
+    // En modo HTTP los tipos se sacan de la lista de juegos del backend
+    if (MODO_API === "http") {
+        return peticionHttp("GET", "/juegos").then(function (respuesta) {
+            if (!respuesta.ok) return respuesta;
+            const tipos = [];
+            respuesta.data.forEach(function (juego) {
+                if (!tipos.includes(juego.tipo)) tipos.push(juego.tipo);
+            });
+            return respuestaOk(tipos.sort(), respuesta.status);
+        });
+    }
+    // [IA E3] fin
+
     return solicitud(async function () {
         const juegos = await leerRecurso(CLAVE_JUEGOS, "juegos");
         const tipos = [];
@@ -492,6 +541,13 @@ function obtenerTiposDeJuego() {
 }
  
 function obtenerJuego(id) {
+    // [IA E3] inicio
+    // En modo HTTP se pide un solo juego al backend; si no existe, responde 404
+    if (MODO_API === "http") {
+        return peticionHttp("GET", "/juegos/" + id);
+    }
+    // [IA E3] fin
+
     return solicitud(async function () {
         const juegos = await leerRecurso(CLAVE_JUEGOS, "juegos");
         const juego = juegos.find(function (j) {
