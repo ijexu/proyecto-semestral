@@ -23,7 +23,7 @@ const DEPOSITO_MAX = 100000;
 // Configuración del modo de la capa de API.
 // "mock": usa localStorage y mocks/*.json (comportamiento actual).
 // "http": usa el backend real en URL_API.
-const MODO_API = "http";
+const MODO_API = "mocks";
 const URL_API = "http://localhost:3000/api";
 const CLAVE_TOKEN = PREFIJO + "token";
 // [IA E3] fin
