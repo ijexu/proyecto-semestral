@@ -253,6 +253,27 @@ function registrarUsuarios(nuevo) {
 }
  
 function iniciarSesion(usuario, contrasena) {
+
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        return peticionHttp("POST", "/auth/login", {
+            usuario: usuario,
+            contrasena: contrasena
+        }).then(function (respuesta) {
+            if (respuesta.ok) {
+                try {
+                    localStorage.setItem(CLAVE_TOKEN, respuesta.data.token);
+                } catch (error) { /* sin almacenamiento: la sesión no persistirá */ }
+                return respuestaOk(respuesta.data.usuario, respuesta.status);
+            }
+            return respuesta;
+        });
+    }
+    // [IA E3] fin
+
+
+
+
     return solicitud(async function () {
         const usuarios = await leerRecurso(CLAVE_USUARIOS, "usuarios");
  
@@ -293,12 +314,14 @@ function obtenerUsuarioActual() {
 function cerrarSesion() {
 
 
-    // [IA E3] inicio
-    if (MODO_API === "http") {
-        return peticionHttp("POST", "/auth/logout");
+     if (MODO_API === "http") {
+        // Se lee el token antes de borrarlo, para que logout aún lo reciba (tarea 19)
+        const respuesta = peticionHttp("POST", "/auth/logout");
+        try {
+            localStorage.removeItem(CLAVE_TOKEN);
+        } catch (error) { /* sin almacenamiento */ }
+        return respuesta;
     }
-    // [IA E3] fin
-
 
 
     localStorage.removeItem(CLAVE_SESION);
@@ -378,11 +401,25 @@ function obtenerContrasena() {
 
 // Elimina la cuenta en sesión junto con sus movimientos y favoritos, y cierra la sesión.
 function eliminarCuenta(contrasena) {
-    // [IA E3] inicio
+
+    
+       // [IA E3] inicio
     if (MODO_API === "http") {
-        return peticionHttp("DELETE", "/auth/cuenta", { contrasena: contrasena });
+        return peticionHttp("DELETE", "/auth/cuenta", { contrasena: contrasena })
+            .then(function (respuesta) {
+                // Solo se borra el token si el servidor eliminó la cuenta (204).
+                // Un error de contraseña (422) no debe cerrar la sesión.
+                if (respuesta.ok) {
+                    try {
+                        localStorage.removeItem(CLAVE_TOKEN);
+                    } catch (error) { /* sin almacenamiento */ }
+                }
+                return respuesta;
+            });
     }
     // [IA E3] fin
+
+
     return solicitud(async function () {
         const actual = await usuarioEnSesion();
         if (!actual) return respuestaError(401, "Debes iniciar sesión.");
