@@ -1,4 +1,9 @@
 import { Juego } from "../modelos/index.js";
+import {
+    validarJuego,
+    tieneErrores,
+    esObjetoValido
+} from "../utils/validacion.js";
 
 export async function obtenerJuegos(req, res) {
     const juegos = await Juego.findAll();
@@ -25,6 +30,22 @@ export async function obtenerJuego(req, res) {
 }
 
 export async function crearJuego(req, res) {
+
+    if (!esObjetoValido(req.body)) {
+        return res.status(400).json({
+            error: "Cuerpo de solicitud inválido"
+        });
+    }
+
+    const errores = validarJuego(req.body);
+
+    if (tieneErrores(errores)) {
+        return res.status(422).json({
+            error: "Datos inválidos",
+            errores
+        });
+    }
+
     const {
         nombre,
         tipo,
@@ -36,10 +57,10 @@ export async function crearJuego(req, res) {
     } = req.body;
 
     const juego = await Juego.create({
-        nombre,
+        nombre: nombre.trim(),
         tipo,
-        icono,
-        descripcion,
+        icono: icono.trim(),
+        descripcion: descripcion.trim(),
         apuestaMinima,
         apuestaMaxima,
         activo
@@ -51,13 +72,27 @@ export async function crearJuego(req, res) {
 }
 
 export async function actualizarJuego(req, res) {
-    const id = req.params.id;
 
-    const juego = await Juego.findByPk(id);
+    const juego = await Juego.findByPk(req.params.id);
 
     if (!juego) {
         return res.status(404).json({
             error: "Juego no encontrado"
+        });
+    }
+
+    if (!esObjetoValido(req.body)) {
+        return res.status(400).json({
+            error: "Cuerpo de solicitud inválido"
+        });
+    }
+
+    const errores = validarJuego(req.body);
+
+    if (tieneErrores(errores)) {
+        return res.status(422).json({
+            error: "Datos inválidos",
+            errores
         });
     }
 
@@ -72,10 +107,10 @@ export async function actualizarJuego(req, res) {
     } = req.body;
 
     await juego.update({
-        nombre,
+        nombre: nombre.trim(),
         tipo,
-        icono,
-        descripcion,
+        icono: icono.trim(),
+        descripcion: descripcion.trim(),
         apuestaMinima,
         apuestaMaxima,
         activo

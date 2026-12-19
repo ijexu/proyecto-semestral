@@ -1,5 +1,11 @@
 import { Movimiento, Juego, Usuario } from "../modelos/index.js";
 import sequelize from "../db.js";
+import {
+    validarMovimiento,
+    validarNota,
+    tieneErrores,
+    esObjetoValido
+} from "../utils/validacion.js";
 
 export async function obtenerMovimientos(req, res) {
 
