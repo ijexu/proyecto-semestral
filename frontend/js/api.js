@@ -149,9 +149,17 @@ function nombreSesion() {
  
 // Solo revisa si hay sesión guardada (sirve para proteger vistas privadas).
 function haySesion() {
+    // [IA E3] inicio
+    if (MODO_API === "http") {
+        try {
+            return localStorage.getItem(CLAVE_TOKEN) !== null;
+        } catch (error) {
+            return false;
+        }
+    }
+    // [IA E3] fin
     return nombreSesion() !== null;
 }
- 
 async function usuarioEnSesion() {
     const nombre = nombreSesion();
     if (nombre === null) return null;
@@ -402,7 +410,7 @@ function obtenerContrasena() {
 // Elimina la cuenta en sesión junto con sus movimientos y favoritos, y cierra la sesión.
 function eliminarCuenta(contrasena) {
 
-    
+
        // [IA E3] inicio
     if (MODO_API === "http") {
         return peticionHttp("DELETE", "/auth/cuenta", { contrasena: contrasena })
@@ -744,6 +752,14 @@ async function peticionHttp(metodo, ruta, cuerpo) {
         method: metodo,
         headers: {}
     };
+
+    // [IA E3] inicio
+    // Si hay token guardado, se envía en cada petición como Bearer
+    try {
+        const token = localStorage.getItem(CLAVE_TOKEN);
+        if (token) opciones.headers["Authorization"] = "Bearer " + token;
+    } catch (error) { /* sin almacenamiento: se envía sin token */ }
+    // [IA E3] fin
 
     if (cuerpo !== undefined) {
         opciones.headers["Content-Type"] = "application/json";
