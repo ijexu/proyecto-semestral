@@ -1,7 +1,65 @@
 @api = http://localhost:3000/api
 @token = {{login.response.body.$.data.token}}
+@tokenAdmin = {{loginAdmin.response.body.$.data.token}}
+@tokenTemp = {{loginTemp.response.body.$.data.token}}
 
-### Iniciar sesión
+# [IA E3] inicio · ia/2026-12-17_ashenkn_ruta-registro.md
+
+### Registro con campos vacíos: 422
+POST {{api}}/auth/registro
+Content-Type: application/json
+
+{}
+
+### Registro válido: 201
+POST {{api}}/auth/registro
+Content-Type: application/json
+
+{
+    "nombre": "Prueba",
+    "apellido": "Uno",
+    "usuario": "prueba1",
+    "correo": "prueba1@ejemplo.cl",
+    "contrasena": "1234",
+    "nacimiento": "2000-01-15"
+}
+
+### Login sin datos: 422
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{}
+
+### Login con contraseña incorrecta: 401
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "prueba1",
+    "contrasena": "incorrecta"
+}
+
+### Login del usuario registrado: 200
+# @name loginPrueba
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "prueba1",
+    "contrasena": "1234"
+}
+
+### Login del administrador: 200
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "admin",
+    "contrasena": "12345678"
+}
+
+### Login del usuario de prueba: 200
 # @name login
 POST {{api}}/auth/login
 Content-Type: application/json
@@ -11,17 +69,212 @@ Content-Type: application/json
     "contrasena": "1234"
 }
 
+### Usuario actual sin token: 401
+GET {{api}}/auth/yo
+
+### Usuario actual con token inválido: 401
+GET {{api}}/auth/yo
+Authorization: Bearer token-falso
+
+### Usuario actual con token válido: 200
+GET {{api}}/auth/yo
+Authorization: Bearer {{token}}
+
+### Logout sin token: 401
+POST {{api}}/auth/logout
+
+### Logout con token: 204
+POST {{api}}/auth/logout
+Authorization: Bearer {{token}}
+
+### Perfil sin token: 401
+PUT {{api}}/auth/perfil
+Content-Type: application/json
+
+{
+    "nombre": "Nuevo"
+}
+
+### Perfil con datos válidos: 200
+PUT {{api}}/auth/perfil
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "nombre": "Nombre Editado",
+    "apellido": "Apellido Editado"
+}
+
+### Perfil con datos inválidos: 422
+PUT {{api}}/auth/perfil
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "correo": "esto-no-es-un-correo"
+}
+
+### Intento de escalada de privilegios: 422
+PUT {{api}}/auth/perfil
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "rol": "admin",
+    "saldo": 999999
+}
+
+### Cambio de contraseña con actual incorrecta: 422
+PUT {{api}}/auth/perfil
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "contrasena": "nueva12345",
+    "contrasenaActual": "incorrecta"
+}
+
+### Crear usuario temporal
+POST {{api}}/auth/registro
+Content-Type: application/json
+
+{
+    "nombre": "Usuario",
+    "apellido": "Temporal",
+    "usuario": "temporal",
+    "correo": "temporal@ejemplo.cl",
+    "contrasena": "Temporal1234",
+    "nacimiento": "2000-01-15"
+}
+
+### Login del usuario temporal
+# @name loginTemp
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "temporal",
+    "contrasena": "Temporal1234"
+}
+
+### Eliminar cuenta sin contraseña: 422
+DELETE {{api}}/auth/cuenta
+Content-Type: application/json
+Authorization: Bearer {{tokenTemp}}
+
+{}
+
+### Eliminar cuenta con contraseña incorrecta: 422
+DELETE {{api}}/auth/cuenta
+Content-Type: application/json
+Authorization: Bearer {{tokenTemp}}
+
+{
+    "contrasena": "incorrecta"
+}
+
+### Eliminar cuenta válida: 204
+DELETE {{api}}/auth/cuenta
+Content-Type: application/json
+Authorization: Bearer {{tokenTemp}}
+
+{
+    "contrasena": "Temporal1234"
+}
+
+### Login del temporal eliminado: 401
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "temporal",
+    "contrasena": "Temporal1234"
+}
+
+### Token del temporal eliminado: 401
+GET {{api}}/auth/yo
+Authorization: Bearer {{tokenTemp}}
+
+# [IA E3] fin
+
+
+### TAREA 18: MANEJO GLOBAL DE ERRORES
+
+### Ruta inexistente: 404
+GET {{api}}/ruta-inexistente
+
+
+### TAREA 19: BÚSQUEDA
+
+### Buscar juegos
+GET {{api}}/juegos?buscar=ruleta
+
+
+### TAREA 20: FILTRADO
+
+### Filtrar juegos por categoría
+GET {{api}}/juegos?tipo=ruleta
+
+### Filtrar juegos activos
+GET {{api}}/juegos?activo=true
+
+### Filtrar por apuesta mínima
+GET {{api}}/juegos?minHasta=500
+
+### Filtrar movimientos
+GET {{api}}/movimientos?tipo=deposito
+Authorization: Bearer {{token}}
+
+
+### TAREA 21: ORDENAMIENTO
+
+### Ordenar juegos por nombre
+GET {{api}}/juegos?orden=nombre&direccion=ASC
+
+### Ordenar juegos por apuesta mínima
+GET {{api}}/juegos?orden=apuestaMinima&direccion=DESC
+
+### Ordenar movimientos por monto
+GET {{api}}/movimientos?orden=monto&direccion=DESC
+Authorization: Bearer {{token}}
+
+
+### TAREA 22: PAGINACIÓN
+
 ### Primera página
-GET http://localhost:3000/api/juegos?pagina=1&limite=5
+GET {{api}}/juegos?pagina=1&limite=5
 
 ### Segunda página
-GET http://localhost:3000/api/juegos?pagina=2&limite=5
+GET {{api}}/juegos?pagina=2&limite=5
 
 ### Tercera página
-GET http://localhost:3000/api/juegos?pagina=3&limite=5
+GET {{api}}/juegos?pagina=3&limite=5
 
-### Página inválida
-GET http://localhost:3000/api/juegos?pagina=0
+### Página inválida: 400
+GET {{api}}/juegos?pagina=0
 
-### Límite inválido
-GET http://localhost:3000/api/juegos?limite=101
+### Límite inválido: 400
+GET {{api}}/juegos?limite=101
+
+### Primera página de movimientos
+GET {{api}}/movimientos?pagina=1&limite=2
+Authorization: Bearer {{token}}
+
+### Segunda página de movimientos
+GET {{api}}/movimientos?pagina=2&limite=2
+Authorization: Bearer {{token}}
+
+### Búsqueda, filtro, ordenamiento y paginación
+GET {{api}}/juegos?buscar=ruleta&activo=true&orden=nombre&direccion=ASC&pagina=1&limite=5
+
+
+### VALIDACIÓN DE MOVIMIENTOS
+
+### Movimiento con nota en blanco: 422
+PUT {{api}}/movimientos/1
+Content-Type: application/json
+Authorization: Bearer {{tokenAdmin}}
+
+{
+    "nota": "   "
+}

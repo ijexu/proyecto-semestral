@@ -1,0 +1,45 @@
+# Conectar el catálogo de juegos al backend (api.js en modo HTTP)
+
+- **Fecha:** 2026-12-19
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Proyecto / Rama:** Casino Red Label · Bloque A · `feature/auth-seguridad`
+- **Archivos afectados:** frontend/js/api.js
+
+## Objetivo
+Las funciones de juegos de `api.js` solo funcionaban con datos simulados. Quería entender cómo conectarlas al backend real sin cambiar lo que reciben las páginas ni tocar el backend de mi compañero (que devuelve todos los juegos sin filtros ni paginación).
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+ahora tengo que conectar las funciones de juegos de api.js al backend real (obtenerJuegos, obtenerTiposDeJuego y obtenerJuego).
+el tema es que el backend de mi compañero devuelve todos los juegos en GET /api/juegos sin filtros ni paginacion, y no quiero tocar su parte.
+como hago para conectarlas en modo http sin romper el mock ni cambiar lo que esperan las paginas? explicamelo de a poco y dime como probarlo directo en consola.
+
+### Respuesta 1
+¡Bien! Aquí la idea es resolver el filtrado en el cliente para no depender de cambios en la rama de tu compañero y que tus páginas ni se enteren de si los datos vienen del mock o del servidor. Vamos por partes:
+
+**1. Dónde se filtra**
+
+Como el backend devuelve la lista completa en `{ data }`, en modo HTTP pides `GET /juegos` y aplicas en el navegador la misma lógica del mock: búsqueda por nombre, filtro por tipo y orden. Así las páginas siguen recibiendo exactamente `{ ok, status, data, error }`.
+
+**2. Un bloque por función (sin romper el mock)**
+
+Al inicio de cada función agregas `if (MODO_API === "http") { ... }`. Si está en `"mock"`, el código original corre igual que antes:
+- **`obtenerJuegos`:** pide `GET /juegos`. Si falla, devuelve la respuesta tal cual; si sale bien, aplica los tres pasos (búsqueda, tipo y orden) sobre `data`.
+- **`obtenerTiposDeJuego`:** pide `GET /juegos` y arma un arreglo ordenado con cada tipo una sola vez.
+- **`obtenerJuego`:** pide `GET /juegos/:id`. Si no existe, el `404` del backend llega como `{ ok: false, status: 404 }`.
+
+**3. Cómo probarlo directo en la consola**
+
+Como las rutas de juegos no requieren sesión, puedes probarlas con `MODO_API` en `"http"` y el backend corriendo, sin pasar todavía por `main.html` (que aún usa favoritos y saldo en mock):
+
+| Prueba en consola | Resultado esperado |
+|---|---|
+| `obtenerJuegos()` | `ok: true` con `12` juegos |
+| `obtenerJuegos({ busqueda: "ruleta", orden: "desc" })` | `3` juegos |
+| `obtenerTiposDeJuego()` | `4` tipos |
+| `obtenerJuego(1)` | `ok: true` con un juego |
+| `obtenerJuego(999)` | `ok: false`, `status: 404` y `"Juego no encontrado"` |
+
+*(Pendiente para otro lado: el backend todavía no filtra ni pagina y las rutas de juegos no exigen token ni rol; queda anotado para tu compañero y las tareas de protección de endpoints.)*

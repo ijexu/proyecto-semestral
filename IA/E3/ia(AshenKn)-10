@@ -1,0 +1,32 @@
+# Estados de carga, vacío y error en la pantalla de fichas (tokens)
+
+- **Fecha:** 2026-12-19
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Proyecto / Rama:** Casino Red Label · Bloque A · `feature/auth-seguridad`
+- **Archivos afectados:** frontend/tokens.html, frontend/js/tokens.js
+
+## Objetivo
+Cuando la API tarda o falla, el usuario no debería ver una pantalla en blanco ni un `alert` que bloquea todo. Quería aprender cómo mostrar tres estados en una página (cargando, sin datos y error con reintento) y revisar si las pantallas que ya tenía (`main` y `tokens`) los cumplían.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+ahora tengo que agregar los estados de carga, vacio y error con boton de reintentar en mis pantallas que consumen la api (main que usa alpine y tokens que usa js simple).
+no cacho bien que ya tenemos hecho en cada una ni como meter esos tres estados en tokens sin llenar el html de bloques extra.
+no me des el archivo entero, explicamelo de a poco para entenderlo y dime como probar el error.
+
+### Respuesta 1
+¡Vamos por partes! Primero revisamos qué ya cumple cada pantalla para no hacer trabajo de más:
+
+**1. Revisión de `main`**
+`main.js` ya tiene `cargando` y `error`, y `main.html` ya los usa: muestra esqueletos mientras carga, un bloque de error con botón **Reintentar** que llama a `cargar()`, y mensajes para favoritos vacíos y para juegos sin resultados. Así que `main` **no necesita cambios**.
+
+**2. Revisión de `tokens`**
+En `tokens` faltaban los tres estados: mientras cargaba el saldo mostraba `0` y el historial quedaba en blanco; si no había movimientos no mostraba nada; y si ocurría un error solo salía en un `alert`.
+
+**3. Un solo elemento de estado (`role="status"`)**
+En vez de crear tres bloques distintos en `tokens.html`, agregas un único párrafo entre el título `HISTORIAL` y la lista:
+
+```html
+<p id="estado-historial" role="status"></p>

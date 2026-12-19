@@ -1,6 +1,10 @@
 import express from "express";
 import cors from "cors";
 
+// [IA E3] inicio · ia/2026-12-17_ashenkn_ruta-registro.md
+import rutasAuth from "./rutas/auth.js";
+// [IA E3] fin
+
 import rutasJuegos from "./rutas/juegos.js";
 import rutasMovimientos from "./rutas/movimientos.js";
 import rutasUsuarios from "./rutas/usuarios.js";
@@ -10,10 +14,6 @@ import {
     manejarErrores,
     rutaNoEncontrada
 } from "./middlewares/errores.js";
-
-// [IA E3] inicio · ia/2026-12-17_ashenkn_ruta-registro.md
-import rutasAuth from "./rutas/auth.js";
-// [IA E3] fin
 
 const app = express();
 
@@ -39,6 +39,7 @@ app.get("/api/salud", (req, res) => {
         }
     });
 });
+
 app.use(rutaNoEncontrada);
 app.use(manejarErrores);
 

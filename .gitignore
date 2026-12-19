@@ -1,4 +1,5 @@
 info.txt
+<<<<<<< HEAD
 
 # Dependencias
 node_modules/
@@ -7,13 +8,25 @@ node_modules/
 .env
 
 # Bases de datos SQLite
+=======
+node_modules/
+.env
+.vscode/
+
+# Base de datos
+backend/data/
+>>>>>>> origin/feature/auth-seguridad
 backend/data/*.sqlite
 backend/data/*.sqlite-*
 backend/datos/*.sqlite
 backend/datos/*.sqlite-*
 
+<<<<<<< HEAD
 # Configuración del editor
 .vscode/
 
 # Registros
+=======
+# registros
+>>>>>>> origin/feature/auth-seguridad
 *.log
