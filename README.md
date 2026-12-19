@@ -2,9 +2,10 @@
 
 Aplicación web de un casino en línea simulado. Los usuarios se registran (solo mayores de 18 años), inician sesión, administran sus fichas y su historial, exploran un catálogo de juegos con búsqueda, filtro por categoría y orden, marcan favoritos y editan su perfil.
 
-No hay backend ni base de datos: todos los datos vienen de archivos mock a través de una capa de servicios (`js/api.js`) que imita una API REST.
+El proyecto esta transitando desde una capa de servicios simulada (frontend/js/api.js) hacia un backend con Node.js, Express y una base de datos SQL. El frontend conserva por ahora su modo simulado; la integracion HTTP está pendiente. Las fichas son virtuales y no representan dinero real.
 
-Proyecto del curso Desarrollo Web y Móvil (CIT2008), segundo semestre 2026. **Entrega 2: frontend avanzado con datos simulados.**
+
+Proyecto del curso Desarrollo Web y Móvil (CIT2008), segundo semestre 2026. **Entrega 3: backend y base de datos**
 
 ## Integrantes
 
@@ -21,12 +22,19 @@ Proyecto del curso Desarrollo Web y Móvil (CIT2008), segundo semestre 2026. **E
 | Tailwind CSS 3.4.17 | Estilos de `main.html` | CDN (`cdn.tailwindcss.com/3.4.17`) |
 | Alpine.js 3.14.8 | Estado, listas, menú, dropdown y avisos de `main.html` | CDN (jsDelivr) |
 | localStorage | Persistencia de usuarios, sesión, favoritos y movimientos | API del navegador |
+| Node.js | Entorno de ejecución del backend | Instalacción local |
+| Express 5.3.0|	Servidor HTTP | npm |
+| Sequelize 6.37.8 |	ORM y modelos relacionales | npm |
+| SQLite / sqlite3 6.0.1 |	Base de datos local y controlador |	npm |
+| bcryptjs 3.0.3 |	Hash de contraseñas | npm |
+| cors 2.8.6 |	Configuración de orígenes permitidos |	npm |
+| jsonwebtoken 9.0.3 |	Dependencia para autenticación JWT (pendiente de integración) | npm |
 
 - Las vistas `index.html`, `register.html`, `tokens.html` y `config.html` usan CSS propio con la paleta del proyecto definida como variables (`styles/`).
-- No usa Node.js ni npm: no hay `npm install`. Todo se ejecuta con un servidor estático.
+- El backend utiliza módulos ES (`type: module`). Las versiones indicadas corresponden a las dependencias declaradas durante el desarrollo; consultar `backend/package-lock.json` para las versiones instaladas.
 
 ## Requisitos
-
+- Node.js y npm para el backend. Se recomienda Node.js 22; comprobar la compatibilidad de las dependencias con la versión instalada.
 - Navegador moderno (Chrome, Firefox o Edge).
 - Conexión a internet, para cargar Tailwind y Alpine desde CDN.
 - **Una** de estas opciones para servir los archivos: la extensión **Live Server** de VS Code, o Python 3.
@@ -38,21 +46,57 @@ Proyecto del curso Desarrollo Web y Móvil (CIT2008), segundo semestre 2026. **E
 1. Clonar el repositorio y entrar a la carpeta del frontend:
    ```bash
    git clone https://github.com/ijexu/proyecto-semestral.git
-   cd proyecto-semestral/frontend
+   cd proyecto-semestral
    ```
-2. Levantar un servidor local con **una** de estas opciones:
-   - **Live Server:** abrir la carpeta `frontend` en VS Code, clic derecho sobre `index.html` y elegir *Open with Live Server*.
-   - **Python:** ejecutar `python3 -m http.server 5500` dentro de `frontend` y abrir <http://localhost:5500>.
-3. Iniciar sesión con una de las credenciales de prueba.
+
+2. Configurar el backend
+   Desde la raíz del repositorio:
+   ``` bash
+   cd backend
+   npm ci
+   ```
+   Si todavía no existe `package-lock.json`, ejecutar `npm install` y versionar el archivo generado.
+   Crear `backend/.env` a partir de `backend/.env.example.` En PowerShell:
+
+   ``` powershell
+   Copy-item .env.example .env
+   ```
+
+   Generar un JWT secreto local con:
+   ```Bash
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))" 
+   ```
+   Copiar el resultado en `JWT_SECRETO`.
+
+3. Sembrar la base de datos
+   Desde `backend/`, con el servidor detenido:
+   ```Bash
+   npm run sembrar
+   ```
+
+   `scripts/sembrar.js` lee los cuatro JSON de `frontend/mocks/`, sincroniza los modelos, aplica hash a las contraseñas, inserta los registros y crea una cuenta de administrador de prueba.
+
+4. Iniciar el backend
+```Bash
+npm run dev
+```
+
+5. Inciar el frontend
+En otra terminal, desde la raíz del repositorio:
+```Bash
+cd frontend
+python -m http.server 5500
+```
 
 ## Credenciales de prueba
 
-| Usuario | Contraseña | Saldo inicial |
-|---|---|---|
-| `usuario` | `1234` | 1000 |
-| `camilo` | `abcd1234` | 2500 |
+| Usuario | Contraseña | Saldo inicial | Rol | Disponibilidad |
+|---|---|---|---|---|
+| `usuario` | `1234` | 1000 | usuario | Mock y siembra |
+| `camilo` | `abcd1234` | 2500 | usuario | Mock y siembra | 
+| admin | 12345678 | 0 | admin | siembra del backend |
 
-El proyecto no tiene rol de administrador. También se puede crear una cuenta en `register.html` (con 18 años o más; empieza con saldo 0).
+Credenciales exclusivamente de desarrollo. La cuenta de administrador está definida en el script de siembra.
 
 ## Vistas disponibles
 
@@ -77,7 +121,7 @@ Las vistas con sesión redirigen a `index.html` si no hay sesión activa.
 - **Estados de la interfaz en `main.html`:** cargando (skeleton), vacío (sin favoritos o sin resultados, con botón "Limpiar filtros") y error con botón "Reintentar".
 - **Persistencia:** los cambios (cuentas, perfil, favoritos, fichas) se mantienen al recargar.
 
-## Datos simulados y persistencia
+## Datos simulados y persistencia del frontend
 
 - Los mocks están en `mocks/`: `usuarios.json`, `juegos.json` (12 registros, recurso principal), `favoritos.json` y `movimientos.json`.
 - La primera vez que se pide un recurso, `js/api.js` lo carga desde `mocks/` y lo copia a `localStorage` (claves con prefijo `casino_v2_`). Desde entonces se lee y escribe ahí.
@@ -126,21 +170,65 @@ La columna "Se usa en" indica la vista que ya consume la función; "—" signifi
 
 Las rutas de datos privados responden 401 si no hay sesión.
 
+
+## Base de datos y modelos
+Sequelize utiliza una instancia compartida definida en ´backend/src/db.js´. Los modelos se definen en `src/modelos/` y las asociaciones se centralizan en `src/modelos/index.js`.
+
+| Modelo | Tabla | Atributos principales |
+|---|---|---|
+| Usuario | usuarios | id (PK), nombre, apellido, usuario, correo, nacimiento, contrasena, saldo, rol |
+| Juego | juegos | id (PK), nombre, tipo, icono, descripcion, apuestaMinima, apuestaMaxima, activo |
+| Movimiento | movimientos | id (PK), usuarioId (FK), tipo, monto, juegoId (FK opcional), nota, fecha |
+| Favorito | favoritos | id (PK), usuarioId (FK), juegoId (FK) |
+
+Relaciones previstas en los modelos:
+- Usuario 1:N Movimiento, mediante usuarioId.
+- Juego 1:N Movimiento, mediante juegoId (opcional).
+- Usuario 1:N Favorito y Juego 1:N Favorito.
+- Usuario N:M Juego mediante Favorito, con unicidad del par usuarioId, juegoId.
+
+
 ## Estructura del proyecto
 
 ```
 proyecto-semestral/
 ├── README.md
 ├── .gitignore
-├── ia/                    # registro de uso de IA
+├── ia/
 │   └── README.md
-└── frontend/
-    ├── index.html  register.html  main.html  tokens.html  config.html
-    ├── js/                # api.js (capa de servicios), index.js, register.js,
-    │                      # main.js, tokens.js, config.js
-    ├── styles/            # index.css, register.css, tokens.css, style.css (config)
-    ├── images/
-    └── mocks/             # usuarios.json, juegos.json, favoritos.json, movimientos.json
+├── frontend/
+│   ├── index.html, register.html, main.html, tokens.html, config.html
+│   ├── js/
+│   ├── styles/
+│   ├── images/
+│   └── mocks/
+│       ├── usuarios.json
+│       ├── juegos.json
+│       ├── movimientos.json
+│       └── favoritos.json
+└── backend/
+    ├── package.json
+    ├── package-lock.json
+    ├── .env.example
+    ├── .env                  # local, no versionado
+    ├── datos/
+    │   └── app.sqlite        # generado localmente
+    ├── scripts/
+    │   └── sembrar.js
+    └── src/
+        ├── servidor.js
+        ├── app.js
+        ├── db.js
+        ├── modelos/
+        │   ├── Usuario.js
+        │   ├── Juego.js
+        │   ├── Movimiento.js
+        │   ├── Favorito.js
+        │   └── index.js
+        ├── rutas/
+        ├── controladores/
+        ├── middlewares/
+        └── utils/
 ```
 
 Los nombres de archivos y carpetas están en minúscula y coinciden exactamente con las referencias del código (importante en Linux).

@@ -22,8 +22,6 @@ Content-Type: application/json
   "nacimiento": "2000-01-15"
 }
 
-
-
 ###
 
 ### Login sin datos: debe responder 422
@@ -40,15 +38,12 @@ Content-Type: application/json
 
 { "usuario": "prueba1", "contrasena": "incorrecta" }
 
-
-
 ### Login correcto: debe responder 200 con token
 # @name login
 POST {{api}}/auth/login
 Content-Type: application/json
 
 { "usuario": "prueba1", "contrasena": "1234" }
-
 
 ###
 
@@ -67,18 +62,12 @@ Authorization: Bearer token-falso
 GET {{api}}/auth/yo
 Authorization: Bearer {{login.response.body.data.token}}
 
-
-
-// [IA E3]
-
 ### Login del administrador: debe responder 200 con token
 # @name loginAdmin
 POST {{api}}/auth/login
 Content-Type: application/json
 
 { "usuario": "admin", "contrasena": "12345678" }
-
-
 
 ### Login de prueba (guarda el token para las peticiones siguientes)
 # @name login
@@ -93,8 +82,6 @@ POST {{api}}/auth/logout
 ### Logout con token: debe responder 204
 POST {{api}}/auth/logout
 Authorization: Bearer {{login.response.body.data.token}}
-
-
 
 ### Perfil sin token: debe responder 401
 PUT {{api}}/auth/perfil
@@ -129,16 +116,6 @@ Content-Type: application/json
 Authorization: Bearer {{login.response.body.data.token}}
 
 { "contrasena": "nueva12345", "contrasenaActual": "incorrecta" }
-
-
-
-
-
-
-
-
-
-// [IA E3] Inicio
 
 ### Crear usuario temporal para probar el borrado
 POST {{api}}/auth/registro
@@ -196,6 +173,12 @@ Content-Type: application/json
 ### Token del temporal tras el borrado: debe responder 401
 GET {{api}}/auth/yo
 Authorization: Bearer {{loginTemp.response.body.data.token}}
+# [IA E3] fin
 
+### Movimiento con nota en blanco (petición de mi compañero)
+PUT http://localhost:3000/api/movimientos/1
+Content-Type: application/json
 
-// [IA E3] fin
+{
+    "nota": "   "
+}

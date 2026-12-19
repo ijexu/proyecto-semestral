@@ -1,16 +1,14 @@
 info.txt
-
-# Dependencias que no importan (casi)
 node_modules/
-
-# Variables
 .env
+.vscode/
 
 # Base de datos
+backend/data/
+backend/data/*.sqlite
+backend/data/*.sqlite-*
 backend/datos/*.sqlite
 backend/datos/*.sqlite-*
 
 # registros
 *.log
-
-backend/data/
