@@ -1,0 +1,42 @@
+# Restringir las operaciones administrativas de juegos (rutas/juegos.js)
+
+- **Fecha:** 2026-12-19
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Proyecto / Rama:** Casino Red Label · Bloque A · `feature/auth-seguridad`
+- **Archivos afectados:** backend/src/rutas/juegos.js
+
+## Objetivo
+Las rutas para crear, editar y eliminar juegos estaban abiertas: cualquiera, sin sesión, podía modificar el catálogo. Quería entender cómo se encadenan los middlewares de autenticación y de roles en una ruta de Express para que solo el administrador pueda ejecutarlas.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+tengo que proteger las rutas de juegos para que solo el admin pueda crear, editar y borrar, porque ahora cualquiera sin sesion puede tocarlas.
+no cacho bien en que orden van autenticar y autorizarRoles, ni cuales rutas deberia dejar publicas o para usuarios normales.
+explicamelo de a poco para entenderlo y saber que archivos tocar.
+
+### Respuesta 1
+¡Buena! Aquí la clave está en cómo Express encadena los middlewares antes de llegar al controlador. Vamos por partes:
+
+**1. Cómo funciona una ruta con varios middlewares**
+Express ejecuta en orden todo lo que va entre la URL y el controlador. Cada middleware llama a `next()` para pasar al siguiente, o responde directamente y corta la cadena.
+
+**2. El orden importa**
+- **`autenticar` va primero:** verifica el JWT y deja al usuario en `req.usuario`. Si no hay token válido, responde `401` y se detiene.
+- **`autorizarRoles("admin")` va después:** necesita el `req.usuario` que dejó `autenticar`. Si el rol no es `"admin"`, responde `403`. Solo si pasa los dos, llega al controlador.
+
+**3. Qué proteger y qué dejar abierto**
+- **`POST /`, `PUT /:id` y `DELETE /:id`:** llevan `autenticar` y `autorizarRoles("admin")` (en ese orden).
+- **Los `GET` (`GET /`, `GET /tipos`, `GET /:id`):** siguen públicos por ahora, porque el catálogo lo ve cualquiera y el frontend ya los usa.
+- **`POST /:id/entrada`:** es para cualquier usuario con sesión, no solo admin. Le corresponde solo `autenticar`, en otra tarea.
+
+**4. Revisión de las otras rutas**
+- `rutas/usuarios.js` solo tiene los favoritos de un usuario.
+- `rutas/movimientos.js` tiene operaciones de cada usuario (depósito, retiro, notas).
+Como ninguna es administrativa, no se modifican en esta tarea.
+
+**5. Qué comprobar al guardar**
+Antes de escribir los imports en `rutas/juegos.js`, confirma que los archivos se llaman `autenticar.js` y `autorizar.js`. Al guardar, verifica que el servidor reinicie limpio con `"Conexión a SQLite exitosa"` y `"Servidor ejecutándose en http://localhost:3000"`, sin errores de importación.
+
+*(Pendiente para la tarea 14: probar las rutas con peticiones reales — `401` sin token, `403` con un usuario normal y `200` con el admin.)*
