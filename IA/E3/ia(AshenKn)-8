@@ -1,0 +1,43 @@
+# Adaptar la configuración del perfil (config.js) al backend con JWT
+
+- **Fecha:** 2026-12-19
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Proyecto / Rama:** Casino Red Label · Bloque A · `feature/auth-seguridad`
+- **Archivos afectados:** frontend/js/config.js
+
+## Objetivo
+La página de configuración se hizo para la versión mock, donde la contraseña se guardaba tal cual en `localStorage`. El backend real guarda solo el hash de bcrypt, exige la contraseña para eliminar la cuenta y la contraseña actual para cambiarla, e ignora el campo `usuario`. Quería entender qué partes de `config.js` chocaban con la API real y cómo adaptarlas sin romper el modo mock.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+ahora tengo que adaptar config.js para que funcione con el backend real, pero esta todo hecho para el modo mock.
+el problema es que en el back solo guardan el hash de la clave, asi que lo del ojo para ver la contraseña no sirve, tampoco dejan cambiar el usuario, y para cambiar la clave o borrar la cuenta te piden la contraseña.
+me explicas que partes chocan con la api y como ir adaptandolas de a poco sin romper el modo mock?
+
+### Respuesta 1
+¡Vamos con `config.js`! Como el backend real tiene reglas de seguridad más estrictas que el `localStorage` del mock, hay cuatro puntos clave que chocan y que conviene adaptar de a uno:
+
+**1. Puntos que chocan con el backend**
+- **Botón del ojo:** llamaba a `obtenerContrasena()`, que no puede existir en HTTP porque el servidor solo guarda un hash de bcrypt (y de un hash no se puede recuperar la contraseña original). En modo HTTP se oculta el botón (`style.display = "none"`).
+- **Editar nombre de usuario:** el backend ignora el campo `usuario` en `PUT /auth/perfil`. Si el ✎ queda visible, la persona va a creer que lo cambió y no va a pasar nada. En modo HTTP se oculta con la clase `oculto`.
+- **Eliminar cuenta:** el backend exige la contraseña y responde `422` si falta. Se pide con un `prompt` y se pasa a `eliminarCuenta(contrasena)`; si el usuario cancela, se reactiva el botón y no se borra nada.
+- **Cambiar contraseña:** el backend exige también `contrasenaActual`. En `guardarEdicion`, solo en modo HTTP y al editar la contraseña, se pide con un `prompt` y se envía como `contrasenaActual`. Si cancela, hay que reactivar el input y el botón porque ya se habían deshabilitado antes.
+
+**2. Errores por campo en los `422`**
+
+Cuando algo falla en la validación, el backend manda un mensaje por cada campo dentro de `errores`. En vez de mostrar solo `"Revisa los datos."`, conviene juntarlos con `Object.values(...).join("\n")` para mostrarlos en el `alert` (igual que en `register.js`). En modo mock no existe `errores`, así que se sigue mostrando `respuesta.error`.
+
+**3. Cómo no romper el modo mock**
+
+Todo cambio que solo aplique al backend real va envuelto en `if (MODO_API === "http")`. Los cambios que sirven en ambos modos (como pasar `contrasena` a `eliminarCuenta`) son inofensivos en mock, donde ese parámetro simplemente se ignora.
+
+**4. Qué comprobar al probar**
+
+| Modo | Qué revisar |
+|---|---|
+| **Mock** | La página carga sin errores, con el botón del ojo y el ✎ del usuario visibles |
+| **HTTP (`prueba2`)** | Datos reales de la BD y la contraseña como `*********`; no aparecen el ojo ni el ✎ del usuario |
+| **HTTP (editar nombre)** | Cambiar el nombre a `"Prueba"` se guarda correctamente |
+| **HTTP (cambiar clave)** | Con `contrasenaActual` incorrecta da error; con la correcta funciona si la nueva tiene 8 caracteres o más (mostrando el motivo exacto del `422` en el `alert`) |

@@ -182,25 +182,55 @@ async function guardarEdicion() {
 
      const cambios = {};
      cambios[campo] = valor;
+
+    // [IA E3] inicio
+    // El backend exige la contraseña actual para cambiar la contraseña (en mock se ignora)
+    if (campo === "contrasena" && MODO_API === "http") {
+        const actual = prompt("Para cambiar la contraseña, escribe tu contraseña actual:");
+        if (actual === null) {
+            guardando = false;
+            input.disabled = false;
+            boton.disabled = false;
+            return;
+        }
+        cambios.contrasenaActual = actual;
+    }
+    // [IA E3] fin
+
       const respuesta = await actualizarPerfil(cambios);
 
      guardando = false;
     input.disabled = false;
        boton.disabled = false;
-
+// [IA E3] inicio
     if  (respuesta.status === 401) {
         window.location.replace("index.html");
         return;}
        if (!respuesta.ok) {
-        alert(respuesta.error);   // se queda en modo edición para corregir
-        input.focus();
+        let mensaje = respuesta.error;
+        if (respuesta.errores) {
+            mensaje = Object.values(respuesta.errores).join("\n");
+    }
+ alert(mensaje); 
+   input.focus();
         return;
     }
+// [IA E3] final
 
      perfil = respuesta.data;
      cerrarEdicion();
        mostrarPerfil();
       if (campo === "contrasena") pintarContrasena(); // si el ojo está abierto, muestra la nueva
+}
+
+
+
+
+if (MODO_API === "http") {
+    const botonUsuario = document.querySelector('[data-campo="usuario"]');
+    if (botonUsuario) botonUsuario.classList.add("oculto");
+    botonOjo.style.display = "none";
+
 }
 
    document.querySelectorAll("[data-campo]").forEach(function (boton) {
@@ -228,7 +258,19 @@ document.getElementById("eliminar-cuenta").addEventListener("click", async funct
     if (!seguro) return;
 
     boton.disabled = true;
-    const respuesta = await eliminarCuenta();
+   
+
+    // [IA E3] inicio
+    // El backend exige la contraseña para confirmar el borrado (en mock se ignora)
+    const contrasena = prompt("Para confirmar, escribe tu contraseña:");
+    if (contrasena === null) {
+        boton.disabled = false;
+        return;
+    }
+    const respuesta = await eliminarCuenta(contrasena);
+    // [IA E3] fin
+
+
 
     if (respuesta.status === 401) {
         window.location.replace("index.html");
