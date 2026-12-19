@@ -198,28 +198,4 @@ GET {{api}}/auth/yo
 Authorization: Bearer {{loginTemp.response.body.data.token}}
 
 
-
-
-
-// [IA E3] Fin
-
-
-
-
-
-
-
-
-
-
-
-
-### Admin unico no puede eliminarse: debe responder 409
-DELETE {{api}}/auth/cuenta
-Content-Type: application/json
-Authorization: Bearer {{loginAdmin.response.body.data.token}}
-
-{ "contrasena": "12345678" }
-
-
 // [IA E3] fin
