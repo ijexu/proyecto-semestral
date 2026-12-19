@@ -1,0 +1,38 @@
+# Manejar el 401 de forma central en el frontend (peticionHttp)
+
+- **Fecha:** 2026-12-19
+- **Integrante:** Alvaro (@ashenkn)
+- **Herramienta y modelo:** Gemini
+- **Proyecto / Rama:** Casino Red Label · Bloque A · `feature/auth-seguridad`
+- **Archivos afectados:** frontend/js/api.js
+
+## Objetivo
+Cuando el token JWT vence o no es válido, el backend responde `401`. Cada página comparaba el status por su cuenta y el token vencido seguía guardado en `localStorage`. Quería entender cómo tratar el `401` en un solo lugar, sin romper el login (donde un `401` solo significa "usuario o contraseña incorrectos"), y definir cómo quedan el `403` y el `422`.
+
+## Conversación (texto completo, sin editar)
+
+### Prompt 1
+ahora necesito manejar el 401 de forma central cuando el token vence o es invalido, porque ahora mismo cada pagina lo ve por su cuenta y el token malo sigue quedando en localStorage.
+donde me conviene hacer eso sin romper el login (que tambien tira 401 si la clave esta mal)? y que pasa con el 403 y el 422?
+no me des el archivo entero, explicamelo de a poco para cachar bien la logica y como probarlo.
+
+### Respuesta 1
+¡Muy buena mejora! Como todas tus funciones HTTP ya pasan por `peticionHttp`, tienes el lugar perfecto para centralizarlo. Vamos por partes:
+
+**1. Qué ya estaba resuelto**
+- **`422`:** `peticionHttp` ya conserva los `errores` por campo y tanto `register.js` como `config.js` los muestran.
+- **Sin conexión:** ya devuelve `status: 0` con un mensaje claro.
+
+**2. Tratar el `401` en `peticionHttp`**
+
+Al hacerlo una sola vez en `peticionHttp`, te olvidas de repetirlo en cada página. Si la respuesta es `401`:
+1. Borras el token de `localStorage`.
+2. Cambias el mensaje a `"Tu sesión venció. Inicia sesión nuevamente."`.
+3. Rediriges a `index.html` usando `window.location.replace(...)` (en vez de `.href`), así el usuario no puede volver a la pantalla anterior con el botón Atrás del navegador.
+
+**3. El caso que NO se toca: el login**
+
+En `/auth/login`, un `401` significa simplemente credenciales incorrectas. Si también aplicaras la redirección ahí, la página se recargaría sola y el usuario nunca alcanzaría a ver el mensaje de error. Por eso se excluye con:
+
+```js
+ruta !== "/auth/login"

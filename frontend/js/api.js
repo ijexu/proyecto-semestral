@@ -792,6 +792,20 @@ async function peticionHttp(metodo, ruta, cuerpo) {
         (json && json.error) || "No se pudo completar la operación."
     );
     if (json && json.errores) resultado.errores = json.errores;
+
+    // [IA E3] inicio
+    // 401 con sesión: el token venció o no es válido, se borra y se vuelve al login.
+    // El login se excluye: ahí un 401 solo significa "usuario o contraseña incorrectos".
+    if (res.status === 401 && ruta !== "/auth/login") {
+        try {
+            localStorage.removeItem(CLAVE_TOKEN);
+        } catch (error) { /* sin almacenamiento */ }
+        resultado.error = "Tu sesión venció. Inicia sesión nuevamente.";
+        window.location.replace("index.html");
+    }
+    // [IA E3] fin
+
+
     return resultado;
 }
 // [IA E3] fin
